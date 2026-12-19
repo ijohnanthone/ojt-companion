@@ -206,6 +206,9 @@ export default function HerTodayScreen() {
                 <Text style={styles.slotPreview} numberOfLines={2}>
                   {msg?.body ?? 'Preparing something gentle for this moment.'}
                 </Text>
+                {msg?.photoBase64 ? (
+                  <Text style={styles.audioTag}>📷 Includes a photo</Text>
+                ) : null}
                 {msg?.audioKey ? (
                   <Text style={styles.audioTag}>♪ Includes a voice note</Text>
                 ) : null}

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -82,6 +83,13 @@ export default function MessageDetailScreen() {
             <View style={styles.divider} />
 
             <Text style={styles.title}>{message.title}</Text>
+            {message.photoBase64 ? (
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${message.photoBase64}` }}
+                style={styles.photo}
+                resizeMode="cover"
+              />
+            ) : null}
             <Text style={styles.body}>{message.body}</Text>
 
             {message.audioKey ? (
@@ -205,6 +213,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.text,
     lineHeight: 26,
+  },
+  photo: {
+    width: '100%',
+    height: 240,
+    borderRadius: 16,
+    backgroundColor: COLORS.blush,
   },
   audioWrap: {
     marginTop: 6,

@@ -18,6 +18,7 @@ export type LiveNoteRow = {
   title: string;
   body: string;
   audio_key: string | null;
+  photo_base64: string | null;
   updated_at: number;
 };
 
@@ -83,6 +84,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       audio_key TEXT,
+      photo_base64 TEXT,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (date_key, slot)
     );
@@ -118,6 +120,12 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       last_error TEXT
     );
   `);
+
+  try {
+    await db.execAsync('ALTER TABLE live_notes_cache ADD COLUMN photo_base64 TEXT');
+  } catch {
+    // Column already exists on fresh or migrated DBs
+  }
 }
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
@@ -221,7 +229,7 @@ export async function saveDailyLock(
 export async function getCachedLiveNote(dateKey: string, slot: string): Promise<LiveNoteRow | null> {
   const db = await getDb();
   return await db.getFirstAsync<LiveNoteRow>(
-    'SELECT date_key, slot, title, body, audio_key, updated_at FROM live_notes_cache WHERE date_key = ? AND slot = ?',
+    'SELECT date_key, slot, title, body, audio_key, photo_base64, updated_at FROM live_notes_cache WHERE date_key = ? AND slot = ?',
     dateKey,
     slot
   );
@@ -233,22 +241,25 @@ export async function upsertLiveNoteCache(note: {
   title: string;
   body: string;
   audioKey?: string | null;
+  photoBase64?: string | null;
   updatedAt?: number;
 }): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO live_notes_cache (date_key, slot, title, body, audio_key, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO live_notes_cache (date_key, slot, title, body, audio_key, photo_base64, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(date_key, slot) DO UPDATE SET
        title = excluded.title,
        body = excluded.body,
        audio_key = excluded.audio_key,
+       photo_base64 = COALESCE(excluded.photo_base64, live_notes_cache.photo_base64),
        updated_at = excluded.updated_at`,
     note.dateKey,
     note.slot,
     note.title,
     note.body,
     note.audioKey ?? null,
+    note.photoBase64 ?? null,
     note.updatedAt ?? Date.now()
   );
 }

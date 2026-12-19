@@ -19,7 +19,8 @@ import {
   rtdbSetWithTimeout,
 } from './firebase';
 import { processAndStoreJournalPhoto, readJournalPhotoBase64 } from './journalMedia';
-import type { SlotType } from './messageEngine';
+import { getEffectiveTodayKey, SlotType } from './messageEngine';
+import { notifyPartnerPush } from './pushNotify';
 
 export const LANE1_TIMEOUT_MS = 20_000;
 export const LANE2_TIMEOUT_MS = 60_000;
@@ -34,10 +35,31 @@ export type DoodleStroke = {
   points: { x: number; y: number }[];
 };
 
+export type DoodleTextItem = {
+  id: string;
+  text: string;
+  color: string;
+  /** Normalized coordinates 0.0–1.0 */
+  x: number;
+  y: number;
+  fontSize?: number;
+};
+
+export type DoodleStickerItem = {
+  id: string;
+  emoji: string;
+  /** Normalized coordinates 0.0–1.0 */
+  x: number;
+  y: number;
+  scale?: number;
+};
+
 export type DoodlePacket = {
   id: string;
   author: 'me' | 'her';
   strokes: DoodleStroke[];
+  texts?: DoodleTextItem[];
+  stickers?: DoodleStickerItem[];
   updatedAt: number;
 };
 
@@ -199,7 +221,11 @@ export async function queueDoodlePacket(packet: DoodlePacket): Promise<DoodlePac
   // Mirror immediately into SQLite so canvas never goes blank offline
   await upsertCanvasCache({
     id: 'latest',
-    strokesJson: JSON.stringify(packet.strokes),
+    strokesJson: JSON.stringify({
+      strokes: packet.strokes,
+      texts: packet.texts ?? [],
+      stickers: packet.stickers ?? [],
+    }),
     author: packet.author,
     updatedAt: packet.updatedAt,
   });
@@ -221,13 +247,33 @@ export async function queueDoodlePacket(packet: DoodlePacket): Promise<DoodlePac
 export async function queueLiveNoteOverride(
   dateKey: string,
   slot: SlotType,
-  note: { title: string; body: string; audioKey?: string | null }
-): Promise<void> {
+  note: {
+    title: string;
+    body: string;
+    audioKey?: string | null;
+    pickedPhotoUri?: string | null;
+    sourceDims?: { width?: number; height?: number };
+  }
+): Promise<{ hasPhoto: boolean }> {
   const now = Date.now();
+  let photoBase64: string | null = null;
+
+  if (note.pickedPhotoUri) {
+    const stored = await processAndStoreJournalPhoto(
+      note.pickedPhotoUri,
+      `sched_${dateKey}_${slot}`,
+      note.sourceDims
+    );
+    photoBase64 = await readJournalPhotoBase64(stored.uri);
+  }
+
   const payload = {
+    dateKey,
+    slot,
     title: note.title.trim(),
     body: note.body.trim(),
     audioKey: note.audioKey ?? null,
+    photoBase64,
     updatedAt: now,
   };
 
@@ -237,20 +283,22 @@ export async function queueLiveNoteOverride(
     title: payload.title,
     body: payload.body,
     audioKey: payload.audioKey,
+    photoBase64: payload.photoBase64,
     updatedAt: now,
   });
 
   await enqueueOutboxItem({
-    id: makeId(`live_${dateKey}_${slot}`),
-    lane: 1,
-    kind: 'live_note',
-    refPath: ROOM_PATHS.liveNote(dateKey, slot),
+    id: makeId(`sched_${dateKey}_${slot}`),
+    lane: photoBase64 ? 2 : 1,
+    kind: photoBase64 ? 'scheduled_note' : 'live_note',
+    refPath: ROOM_PATHS.scheduledItem(dateKey, slot),
     payloadJson: JSON.stringify(payload),
     createdAt: now,
   });
 
   await refreshPendingCounts('Saved safely on your phone');
-  flushOutboxQuietly('live_note');
+  flushOutboxQuietly('scheduled_note');
+  return { hasPhoto: Boolean(photoBase64) };
 }
 
 export async function saveAndQueueJournalEntry(input: {
@@ -332,6 +380,7 @@ async function flushLane1Item(item: OutboxItemRow): Promise<boolean> {
     if (item.kind === 'journal_meta' && typeof parsed.id === 'string') {
       await updateJournalSyncFlags(parsed.id, { metaSynced: true, lastError: null });
     }
+    triggerPushAfterSend(item.kind, parsed);
     return true;
   }
 
@@ -342,7 +391,82 @@ async function flushLane1Item(item: OutboxItemRow): Promise<boolean> {
   return false;
 }
 
+function truncatePreview(text: string, maxLen = 90): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
+}
+
+function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): void {
+  if (kind === 'heart_nudge') {
+    const sender = parsed.sender === 'me' ? 'me' : 'her';
+    const note = typeof parsed.note === 'string' ? parsed.note : 'Thinking of you ♡';
+    void notifyPartnerPush({
+      senderRole: sender,
+      kind: 'heart_nudge',
+      title: sender === 'me' ? 'Heart nudge from him ♡' : 'Heart nudge from her ♡',
+      body: truncatePreview(note),
+      route: sender === 'me' ? '/(her)' : '/(me)',
+    });
+    return;
+  }
+
+  if (kind === 'doodle') {
+    const author = parsed.author === 'me' ? 'me' : 'her';
+    void notifyPartnerPush({
+      senderRole: author,
+      kind: 'doodle',
+      title: author === 'me' ? 'New doodle for you 🎨' : 'She sent a doodle 🎨',
+      body: 'Open the Doodle tab to see what was drawn for you.',
+      route: author === 'me' ? '/(her)/canvas' : '/(me)/canvas',
+    });
+    return;
+  }
+
+  if (kind === 'live_note' || kind === 'scheduled_note') {
+    const title = typeof parsed.title === 'string' ? parsed.title : 'A special note is waiting';
+    const dateKey = typeof parsed.dateKey === 'string' ? parsed.dateKey : '';
+    const slot = typeof parsed.slot === 'string' ? parsed.slot : '';
+    const route =
+      dateKey && slot
+        ? `/message/${encodeURIComponent(`live:${dateKey}:${slot}`)}`
+        : '/(her)';
+    void notifyPartnerPush({
+      senderRole: 'me',
+      kind: 'live_note',
+      title: 'A new note just landed 💌',
+      body: truncatePreview(title),
+      route,
+    });
+    return;
+  }
+
+  if (kind === 'journal_meta') {
+    const text = typeof parsed.text === 'string' ? parsed.text : 'She wrote back to you';
+    void notifyPartnerPush({
+      senderRole: 'her',
+      kind: 'write_back',
+      title: 'New Write Back note 🌸',
+      body: truncatePreview(text),
+      route: '/(me)/inbox',
+    });
+  }
+}
+
 async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
+  if (item.kind === 'scheduled_note') {
+    const parsed = JSON.parse(item.payload_json) as Record<string, unknown>;
+    const result = await sendWithOneRetry(() =>
+      rtdbSetWithTimeout(item.ref_path, parsed, LANE2_TIMEOUT_MS)
+    );
+    if (result.ok) {
+      await markOutboxItemSent(item.id);
+      triggerPushAfterSend(item.kind, parsed);
+      return true;
+    }
+    await markOutboxItemFailed(item.id, result.error);
+    return false;
+  }
+
   const meta = JSON.parse(item.payload_json) as JournalPhotoQueuePayload;
 
   let base64: string;
@@ -414,15 +538,74 @@ export async function pullRemoteSnapshots(): Promise<void> {
     // Non-fatal on weak signal
   }
 
+  // Pull scheduled date+slot notes (room/${ROOM_ID}/scheduled/{YYYY-MM-DD}_{slot})
+  try {
+    const todayKey = await getEffectiveTodayKey();
+    const scheduled = await rtdbGetWithTimeout<
+      Record<
+        string,
+        {
+          dateKey?: string;
+          slot?: string;
+          title: string;
+          body: string;
+          audioKey?: string | null;
+          photoBase64?: string | null;
+          updatedAt?: number;
+        }
+      >
+    >(ROOM_PATHS.scheduledRoot, SNAPSHOT_TIMEOUT_MS);
+
+    if (scheduled && typeof scheduled === 'object') {
+      for (const [compoundKey, note] of Object.entries(scheduled)) {
+        if (!note || typeof note.title !== 'string' || typeof note.body !== 'string') continue;
+        const sepIdx = compoundKey.indexOf('_');
+        const dateKey =
+          typeof note.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(note.dateKey)
+            ? note.dateKey
+            : sepIdx > 0
+              ? compoundKey.slice(0, sepIdx)
+              : '';
+        const slot =
+          typeof note.slot === 'string' && note.slot.length > 0
+            ? note.slot
+            : sepIdx > 0
+              ? compoundKey.slice(sepIdx + 1)
+              : '';
+        if (!dateKey || !slot || dateKey < todayKey) continue;
+        await upsertLiveNoteCache({
+          dateKey,
+          slot,
+          title: note.title,
+          body: note.body,
+          audioKey: note.audioKey ?? null,
+          photoBase64: note.photoBase64 ?? null,
+          updatedAt: note.updatedAt ?? Date.now(),
+        });
+      }
+    }
+  } catch {
+    // Non-fatal on weak signal
+  }
+
   try {
     const canvas = await rtdbGetWithTimeout<DoodlePacket>(
       ROOM_PATHS.canvasLatest,
       SNAPSHOT_TIMEOUT_MS
     );
-    if (canvas && Array.isArray(canvas.strokes)) {
+    if (
+      canvas &&
+      (Array.isArray(canvas.strokes) ||
+        Array.isArray(canvas.texts) ||
+        Array.isArray(canvas.stickers))
+    ) {
       await upsertCanvasCache({
         id: 'latest',
-        strokesJson: JSON.stringify(canvas.strokes),
+        strokesJson: JSON.stringify({
+          strokes: Array.isArray(canvas.strokes) ? canvas.strokes : [],
+          texts: Array.isArray(canvas.texts) ? canvas.texts : [],
+          stickers: Array.isArray(canvas.stickers) ? canvas.stickers : [],
+        }),
         author: canvas.author ?? 'me',
         updatedAt: canvas.updatedAt ?? Date.now(),
       });

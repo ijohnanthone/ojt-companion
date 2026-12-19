@@ -7,14 +7,15 @@ import React, { useEffect, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { COLORS } from '../components/theme';
+import { COLORS, USER_ROLE_KEY } from '../components/theme';
 import { registerBackgroundSyncTask } from '../lib/backgroundSync';
-import { getDb } from '../lib/db';
+import { getDb, getSetting } from '../lib/db';
 import {
   requestNotificationPermissions,
   syncRollingNotifications,
 } from '../lib/notificationScheduler';
 import { flushOutboxQuietly } from '../lib/outboxSync';
+import { registerPushTokenForRole } from '../lib/pushNotify';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -59,6 +60,10 @@ export default function RootLayout() {
       try {
         await getDb();
         await requestNotificationPermissions();
+        const role = await getSetting(USER_ROLE_KEY);
+        if (role === 'me' || role === 'her') {
+          void registerPushTokenForRole(role);
+        }
         await syncRollingNotifications();
         await registerBackgroundSyncTask();
         flushOutboxQuietly('cold_start');

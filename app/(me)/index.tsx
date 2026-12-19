@@ -1,7 +1,9 @@
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -37,7 +39,14 @@ const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_SHORT_LABELS: Record<SlotType, string> = {
   morning: 'Morning',
   lunch: 'Lunch',
+  end_of_day: 'End of Day',
   night: 'Night',
+};
+
+type PickedPhoto = {
+  uri: string;
+  width?: number;
+  height?: number;
 };
 
 export default function MeLiveNoteScreen() {
@@ -47,6 +56,7 @@ export default function MeLiveNoteScreen() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audioKey, setAudioKey] = useState<string | null>(null);
+  const [pickedPhoto, setPickedPhoto] = useState<PickedPhoto | null>(null);
   const [latestNudge, setLatestNudge] = useState<HeartNudgePayload | null>(null);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
@@ -126,6 +136,31 @@ export default function MeLiveNoteScreen() {
     }
   }, []);
 
+  const handlePickPhoto = useCallback(async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setFeedback('Photo library permission is needed to attach a picture.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+      });
+      if (!result.canceled && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPickedPhoto({
+          uri: asset.uri,
+          width: asset.width,
+          height: asset.height,
+        });
+        setFeedback(null);
+      }
+    } catch {
+      setFeedback('Could not open photo picker right now.');
+    }
+  }, []);
+
   const handleSaveLiveNote = useCallback(async () => {
     const trimmedDate = dateKey.trim();
     if (!DATE_KEY_REGEX.test(trimmedDate)) {
@@ -143,17 +178,20 @@ export default function MeLiveNoteScreen() {
         title: title.trim(),
         body: body.trim(),
         audioKey,
+        pickedPhotoUri: pickedPhoto?.uri ?? null,
+        sourceDims: pickedPhoto ? { width: pickedPhoto.width, height: pickedPhoto.height } : undefined,
       });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTitle('');
       setBody('');
-      setFeedback(`Live note saved for ${trimmedDate} (${SLOT_SHORT_LABELS[slot]}).`);
+      setPickedPhoto(null);
+      setFeedback(`Scheduled note saved for ${trimmedDate} (${SLOT_SHORT_LABELS[slot]}).`);
     } catch {
-      setFeedback('Could not save live note right now.');
+      setFeedback('Could not save scheduled note right now.');
     } finally {
       setSaving(false);
     }
-  }, [audioKey, body, dateKey, slot, title]);
+  }, [audioKey, body, dateKey, pickedPhoto, slot, title]);
 
   const progress = todayKey ? getOjtProgress(todayKey) : null;
   const progressTitle =
@@ -229,9 +267,9 @@ export default function MeLiveNoteScreen() {
           </View>
 
           <View style={[styles.card, CARD_SHADOW]}>
-            <Text style={styles.sectionTitle}>Live Note Override</Text>
+            <Text style={styles.sectionTitle}>Schedule Note (Date + Slot)</Text>
             <Text style={styles.hintText}>
-              Overrides a specific daily slot for her whenever her phone syncs.
+              Overrides that date & slot offline once her phone syncs. Photos auto-compress under 150 KB.
             </Text>
 
             <View style={styles.field}>
@@ -325,6 +363,30 @@ export default function MeLiveNoteScreen() {
               </ScrollView>
             </View>
 
+            <View style={styles.field}>
+              <Text style={styles.label}>Optional Photo Attachment</Text>
+              {pickedPhoto ? (
+                <View style={styles.photoPreviewWrap}>
+                  <Image source={{ uri: pickedPhoto.uri }} style={styles.photoPreview} />
+                  <Pressable
+                    onPress={() => setPickedPhoto(null)}
+                    style={styles.removePhotoBtn}
+                  >
+                    <Text style={styles.removePhotoText}>Remove photo</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    void handlePickPhoto();
+                  }}
+                  style={styles.attachBtn}
+                >
+                  <Text style={styles.attachBtnText}>+ Attach Photo (Auto-compressed)</Text>
+                </Pressable>
+              )}
+            </View>
+
             {feedback ? <Text style={styles.successText}>{feedback}</Text> : null}
 
             <Pressable
@@ -338,7 +400,7 @@ export default function MeLiveNoteScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Save Live Note'}</Text>
+              <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Schedule Note'}</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -494,15 +556,18 @@ const styles = StyleSheet.create({
   },
   pillRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   slotPill: {
-    flex: 1,
+    minWidth: '47%',
+    flexGrow: 1,
     backgroundColor: COLORS.blush,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,
     paddingVertical: 9,
+    paddingHorizontal: 10,
     alignItems: 'center',
   },
   slotPillActive: {
@@ -533,6 +598,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.text,
+  },
+  attachBtn: {
+    backgroundColor: COLORS.blush,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  attachBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.roseDark,
+  },
+  photoPreviewWrap: {
+    gap: 8,
+  },
+  photoPreview: {
+    width: '100%',
+    height: 180,
+    borderRadius: 14,
+    backgroundColor: COLORS.blush,
+  },
+  removePhotoBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.blush,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  removePhotoText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.roseDark,
   },
   saveBtn: {
     backgroundColor: COLORS.roseDark,

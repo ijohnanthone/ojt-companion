@@ -11,6 +11,7 @@ import {
 } from './messageEngine';
 
 export const NOTIFICATION_CHANNEL_ID = 'ojt-daily-notes';
+export const COMPANION_ALERTS_CHANNEL_ID = 'companion-alerts-v2';
 export const ROLLING_WINDOW_DAYS = 14;
 
 export type SchedulerSyncResult = {
@@ -33,6 +34,16 @@ export async function ensureNotificationChannel(): Promise<void> {
     description: 'Morning, lunch, and night love notes scheduled locally.',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 220, 140, 220],
+    lightColor: '#D48A8A',
+    enableVibrate: true,
+    enableLights: true,
+  });
+  await Notifications.setNotificationChannelAsync(COMPANION_ALERTS_CHANNEL_ID, {
+    name: 'Companion Alerts',
+    description: 'Messenger-style alerts for heart nudges, notes, doodles, and write-backs.',
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'cute_chime.wav',
+    vibrationPattern: [0, 180, 100, 180],
     lightColor: '#D48A8A',
     enableVibrate: true,
     enableLights: true,

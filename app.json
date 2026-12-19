@@ -14,7 +14,7 @@
       "package": "com.ojtcompanion.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFF8F5",
-        "foregroundImage": "./assets/android-icon-foreground.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -37,7 +37,14 @@
       "expo-sqlite",
       "expo-audio",
       "expo-background-task",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/cute_chime.wav"
+          ]
+        }
+      ],
       "expo-image-picker",
       [
         "expo-build-properties",

@@ -13,7 +13,7 @@ import {
   saveDailyLock,
 } from './db';
 
-export type SlotType = 'morning' | 'lunch' | 'night';
+export type SlotType = 'morning' | 'lunch' | 'end_of_day' | 'night';
 export type MoodCategory = 'miss_you' | 'heavy_shift' | 'exhausted' | 'need_a_smile';
 export type MessageSource = 'live' | 'special' | 'deck' | 'open_when' | 'mood';
 
@@ -70,6 +70,7 @@ export type ResolvedMessage = {
   title: string;
   body: string;
   audioKey: string | null;
+  photoBase64?: string | null;
   badgeLabel: string;
 };
 
@@ -79,17 +80,19 @@ const openWhenCards = openWhenRaw as OpenWhenCard[];
 const moodDeck = moodDeckRaw as MoodCard[];
 const voiceClips = voiceClipsRaw as VoiceClipMeta[];
 
-export const SLOTS: SlotType[] = ['morning', 'lunch', 'night'];
+export const SLOTS: SlotType[] = ['morning', 'lunch', 'end_of_day', 'night'];
 
 export const SLOT_TIMES: Record<SlotType, string> = {
   morning: '06:30',
   lunch: '12:00',
+  end_of_day: '17:30',
   night: '20:30',
 };
 
 export const SLOT_LABELS: Record<SlotType, string> = {
   morning: 'Morning · 6:30 AM',
   lunch: 'Lunch · 12:00 PM',
+  end_of_day: 'End of Day · 5:30 PM',
   night: 'Night · 8:30 PM',
 };
 
@@ -181,7 +184,7 @@ export async function resolveDailyMessage(
   dateKey: string,
   slot: SlotType
 ): Promise<ResolvedMessage> {
-  // 1) Live note override
+  // 1) Live / scheduled note override
   const live = await getCachedLiveNote(dateKey, slot);
   if (live) {
     return {
@@ -192,6 +195,7 @@ export async function resolveDailyMessage(
       title: live.title,
       body: live.body,
       audioKey: live.audio_key,
+      photoBase64: live.photo_base64 ?? null,
       badgeLabel: 'Live Note',
     };
   }
@@ -232,12 +236,13 @@ export async function resolveDailyMessage(
 
   // 4) Draw next unused card for this slot and lock it in SQLite
   const slotCards = dailyDeck.filter((c) => c.slot === slot);
+  const pool = slotCards.length > 0 ? slotCards : dailyDeck;
   const usedIds = new Set(await getUsedCardIds(`daily_${slot}`));
-  let chosen = slotCards.find((c) => !usedIds.has(c.id));
+  let chosen = pool.find((c) => !usedIds.has(c.id));
 
   if (!chosen) {
     // Graceful cycle once the sample deck is exhausted
-    chosen = slotCards[deterministicHash(`${dateKey}:${slot}`) % slotCards.length];
+    chosen = pool[deterministicHash(`${dateKey}:${slot}`) % pool.length];
   }
 
   await saveDailyLock(dateKey, slot, chosen.id, 'deck');
@@ -256,12 +261,13 @@ export async function resolveDailyMessage(
 }
 
 export async function getDayMessages(dateKey: string): Promise<Record<SlotType, ResolvedMessage>> {
-  const [morning, lunch, night] = await Promise.all([
+  const [morning, lunch, end_of_day, night] = await Promise.all([
     resolveDailyMessage(dateKey, 'morning'),
     resolveDailyMessage(dateKey, 'lunch'),
+    resolveDailyMessage(dateKey, 'end_of_day'),
     resolveDailyMessage(dateKey, 'night'),
   ]);
-  return { morning, lunch, night };
+  return { morning, lunch, end_of_day, night };
 }
 
 export async function getMessageById(id: string): Promise<ResolvedMessage | null> {
@@ -282,6 +288,7 @@ export async function getMessageById(id: string): Promise<ResolvedMessage | null
           title: live.title,
           body: live.body,
           audioKey: live.audio_key,
+          photoBase64: live.photo_base64 ?? null,
           badgeLabel: 'Live Note',
         };
       }
