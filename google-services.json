@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "528506455932",
+    "firebase_url": "https://my-ojy-compaionapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "my-ojy-compaionapp",
+    "storage_bucket": "my-ojy-compaionapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:528506455932:android:87ad399769874b137386f9",
+        "android_client_info": {
+          "package_name": "com.ojtcompanion.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGlEEml4ztHHD3anKk9zeG_6huM-UgiaY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

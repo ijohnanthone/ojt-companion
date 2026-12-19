@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.ojtcompanion.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFF8F5",
         "foregroundImage": "./assets/adaptive-icon.png",
