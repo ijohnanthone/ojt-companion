@@ -21,6 +21,11 @@ import {
 import { processAndStoreJournalPhoto, readJournalPhotoBase64 } from './journalMedia';
 import { getEffectiveTodayKey, SlotType } from './messageEngine';
 import { notifyPartnerPush } from './pushNotify';
+import {
+  readVoiceNoteBase64,
+  saveBase64VoiceToLocal,
+  storeRecordedVoiceNote,
+} from './voiceMedia';
 
 export const LANE1_TIMEOUT_MS = 20_000;
 export const LANE2_TIMEOUT_MS = 60_000;
@@ -76,6 +81,8 @@ export type JournalMetaPayload = {
   mood: string | null;
   text: string;
   hasPhoto: boolean;
+  hasVoice?: boolean;
+  voiceDurationSec?: number;
   createdAt: number;
 };
 
@@ -83,6 +90,14 @@ type JournalPhotoQueuePayload = {
   journalId: string;
   photoUri: string;
   dateKey: string;
+  createdAt: number;
+};
+
+type JournalVoiceQueuePayload = {
+  journalId: string;
+  voiceUri: string;
+  dateKey: string;
+  durationSec: number;
   createdAt: number;
 };
 
@@ -253,10 +268,15 @@ export async function queueLiveNoteOverride(
     audioKey?: string | null;
     pickedPhotoUri?: string | null;
     sourceDims?: { width?: number; height?: number };
+    recordedVoiceUri?: string | null;
+    voiceDurationSec?: number;
   }
-): Promise<{ hasPhoto: boolean }> {
+): Promise<{ hasPhoto: boolean; hasVoice: boolean }> {
   const now = Date.now();
   let photoBase64: string | null = null;
+  let permanentVoiceUri: string | null = null;
+  let voiceBase64: string | null = null;
+  let voiceDurationSec: number | null = null;
 
   if (note.pickedPhotoUri) {
     const stored = await processAndStoreJournalPhoto(
@@ -267,6 +287,17 @@ export async function queueLiveNoteOverride(
     photoBase64 = await readJournalPhotoBase64(stored.uri);
   }
 
+  if (note.recordedVoiceUri) {
+    const storedVoice = await storeRecordedVoiceNote(
+      note.recordedVoiceUri,
+      `sched_${dateKey}_${slot}`,
+      note.voiceDurationSec ?? 1
+    );
+    permanentVoiceUri = storedVoice.uri;
+    voiceDurationSec = storedVoice.durationSec;
+    voiceBase64 = await readVoiceNoteBase64(storedVoice.uri);
+  }
+
   const payload = {
     dateKey,
     slot,
@@ -274,6 +305,8 @@ export async function queueLiveNoteOverride(
     body: note.body.trim(),
     audioKey: note.audioKey ?? null,
     photoBase64,
+    voiceBase64,
+    voiceDurationSec,
     updatedAt: now,
   };
 
@@ -284,13 +317,15 @@ export async function queueLiveNoteOverride(
     body: payload.body,
     audioKey: payload.audioKey,
     photoBase64: payload.photoBase64,
+    voiceUri: permanentVoiceUri,
     updatedAt: now,
   });
 
+  const needsLane2 = Boolean(photoBase64 || voiceBase64);
   await enqueueOutboxItem({
     id: makeId(`sched_${dateKey}_${slot}`),
-    lane: photoBase64 ? 2 : 1,
-    kind: photoBase64 ? 'scheduled_note' : 'live_note',
+    lane: needsLane2 ? 2 : 1,
+    kind: needsLane2 ? 'scheduled_note' : 'live_note',
     refPath: ROOM_PATHS.scheduledItem(dateKey, slot),
     payloadJson: JSON.stringify(payload),
     createdAt: now,
@@ -298,7 +333,7 @@ export async function queueLiveNoteOverride(
 
   await refreshPendingCounts('Saved safely on your phone');
   flushOutboxQuietly('scheduled_note');
-  return { hasPhoto: Boolean(photoBase64) };
+  return { hasPhoto: Boolean(photoBase64), hasVoice: Boolean(voiceBase64) };
 }
 
 export async function saveAndQueueJournalEntry(input: {
@@ -306,23 +341,38 @@ export async function saveAndQueueJournalEntry(input: {
   mood?: string | null;
   text: string;
   pickedPhotoUri?: string | null;
-}): Promise<{ id: string; photoUri: string | null }> {
+  recordedVoiceUri?: string | null;
+  voiceDurationSec?: number;
+}): Promise<{ id: string; photoUri: string | null; voiceUri: string | null }> {
   const id = makeId('journal');
   const createdAt = Date.now();
   let permanentPhotoUri: string | null = null;
+  let permanentVoiceUri: string | null = null;
+  let voiceDurationSec = 0;
 
   if (input.pickedPhotoUri) {
     const stored = await processAndStoreJournalPhoto(input.pickedPhotoUri, id);
     permanentPhotoUri = stored.uri;
   }
 
-  // Insert journal row locally first (meta_synced = 0, photo_synced = 0 if photo exists else 1)
+  if (input.recordedVoiceUri) {
+    const storedVoice = await storeRecordedVoiceNote(
+      input.recordedVoiceUri,
+      id,
+      input.voiceDurationSec ?? 1
+    );
+    permanentVoiceUri = storedVoice.uri;
+    voiceDurationSec = storedVoice.durationSec;
+  }
+
+  // Insert journal row locally first (atomic sync flags per asset)
   await insertJournalEntry({
     id,
     dateKey: input.dateKey,
     mood: input.mood ?? null,
     text: input.text.trim(),
     photoUri: permanentPhotoUri,
+    voiceUri: permanentVoiceUri,
     createdAt,
   });
 
@@ -333,6 +383,8 @@ export async function saveAndQueueJournalEntry(input: {
     mood: input.mood ?? null,
     text: input.text.trim(),
     hasPhoto: Boolean(permanentPhotoUri),
+    hasVoice: Boolean(permanentVoiceUri),
+    voiceDurationSec: permanentVoiceUri ? voiceDurationSec : undefined,
     createdAt,
   };
   await enqueueOutboxItem({
@@ -362,9 +414,28 @@ export async function saveAndQueueJournalEntry(input: {
     });
   }
 
+  // Lane 2: Base64 mono AAC voice note encoded lazily during flush
+  if (permanentVoiceUri) {
+    const voiceQueuePayload: JournalVoiceQueuePayload = {
+      journalId: id,
+      voiceUri: permanentVoiceUri,
+      dateKey: input.dateKey,
+      durationSec: voiceDurationSec,
+      createdAt,
+    };
+    await enqueueOutboxItem({
+      id: `voice_${id}`,
+      lane: 2,
+      kind: 'journal_voice',
+      refPath: ROOM_PATHS.journalVoice(id),
+      payloadJson: JSON.stringify(voiceQueuePayload),
+      createdAt,
+    });
+  }
+
   await refreshPendingCounts('Saved safely on your phone');
   flushOutboxQuietly('journal_entry');
-  return { id, photoUri: permanentPhotoUri };
+  return { id, photoUri: permanentPhotoUri, voiceUri: permanentVoiceUri };
 }
 
 // --- Lane Processors ---
@@ -424,6 +495,7 @@ function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): vo
 
   if (kind === 'live_note' || kind === 'scheduled_note') {
     const title = typeof parsed.title === 'string' ? parsed.title : 'A special note is waiting';
+    const hasVoice = Boolean(parsed.voiceBase64);
     const dateKey = typeof parsed.dateKey === 'string' ? parsed.dateKey : '';
     const slot = typeof parsed.slot === 'string' ? parsed.slot : '';
     const route =
@@ -433,8 +505,8 @@ function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): vo
     void notifyPartnerPush({
       senderRole: 'me',
       kind: 'live_note',
-      title: 'A new note just landed 💌',
-      body: truncatePreview(title),
+      title: hasVoice ? 'Sent you a voice note 🎙️' : 'A new note just landed 💌',
+      body: hasVoice ? `🎙️ ${truncatePreview(title)}` : truncatePreview(title),
       route,
     });
     return;
@@ -442,11 +514,12 @@ function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): vo
 
   if (kind === 'journal_meta') {
     const text = typeof parsed.text === 'string' ? parsed.text : 'She wrote back to you';
+    const hasVoice = Boolean(parsed.hasVoice);
     void notifyPartnerPush({
       senderRole: 'her',
       kind: 'write_back',
-      title: 'New Write Back note 🌸',
-      body: truncatePreview(text),
+      title: hasVoice ? 'She sent you a voice note 🎙️' : 'New Write Back note 🌸',
+      body: hasVoice ? `🎙️ ${truncatePreview(text)}` : truncatePreview(text),
       route: '/(me)/inbox',
     });
   }
@@ -464,6 +537,42 @@ async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
       return true;
     }
     await markOutboxItemFailed(item.id, result.error);
+    return false;
+  }
+
+  if (item.kind === 'journal_voice') {
+    const meta = JSON.parse(item.payload_json) as JournalVoiceQueuePayload;
+    let base64: string;
+    try {
+      base64 = await readVoiceNoteBase64(meta.voiceUri);
+    } catch (err) {
+      const msg = errorText(err);
+      await markOutboxItemFailed(item.id, msg);
+      await updateJournalSyncFlags(meta.journalId, { lastError: msg });
+      return false;
+    }
+
+    const uploadPayload = {
+      id: meta.journalId,
+      dateKey: meta.dateKey,
+      mimeType: 'audio/mp4',
+      durationSec: meta.durationSec,
+      dataBase64: base64,
+      uploadedAt: Date.now(),
+    };
+
+    const result = await sendWithOneRetry(() =>
+      rtdbSetWithTimeout(item.ref_path, uploadPayload, LANE2_TIMEOUT_MS)
+    );
+
+    if (result.ok) {
+      await markOutboxItemSent(item.id);
+      await updateJournalSyncFlags(meta.journalId, { voiceSynced: true, lastError: null });
+      return true;
+    }
+
+    await markOutboxItemFailed(item.id, result.error);
+    await updateJournalSyncFlags(meta.journalId, { lastError: result.error });
     return false;
   }
 
@@ -551,6 +660,8 @@ export async function pullRemoteSnapshots(): Promise<void> {
           body: string;
           audioKey?: string | null;
           photoBase64?: string | null;
+          voiceBase64?: string | null;
+          voiceDurationSec?: number | null;
           updatedAt?: number;
         }
       >
@@ -573,6 +684,17 @@ export async function pullRemoteSnapshots(): Promise<void> {
               ? compoundKey.slice(sepIdx + 1)
               : '';
         if (!dateKey || !slot || dateKey < todayKey) continue;
+        let localVoiceUri: string | null = null;
+        if (typeof note.voiceBase64 === 'string' && note.voiceBase64.length > 0) {
+          try {
+            localVoiceUri = saveBase64VoiceToLocal(
+              note.voiceBase64,
+              `sched_${dateKey}_${slot}`
+            );
+          } catch {
+            localVoiceUri = null;
+          }
+        }
         await upsertLiveNoteCache({
           dateKey,
           slot,
@@ -580,6 +702,7 @@ export async function pullRemoteSnapshots(): Promise<void> {
           body: note.body,
           audioKey: note.audioKey ?? null,
           photoBase64: note.photoBase64 ?? null,
+          voiceUri: localVoiceUri,
           updatedAt: note.updatedAt ?? Date.now(),
         });
       }

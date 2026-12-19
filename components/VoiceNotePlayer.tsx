@@ -5,39 +5,51 @@ import { getMediaEntry } from '../lib/mediaRegistry';
 import { COLORS, formatDuration } from './theme';
 
 export type VoiceNotePlayerProps = {
-  audioKey: string | null | undefined;
+  audioKey?: string | null | undefined;
+  uri?: string | null | undefined;
+  label?: string;
+  durationSec?: number;
   compact?: boolean;
 };
 
-export function VoiceNotePlayer({ audioKey, compact = false }: VoiceNotePlayerProps) {
-  const entry = getMediaEntry(audioKey);
-  const player = useAudioPlayer(entry?.source ?? null);
+export function VoiceNotePlayer({
+  audioKey,
+  uri,
+  label,
+  durationSec,
+  compact = false,
+}: VoiceNotePlayerProps) {
+  const entry = uri ? null : getMediaEntry(audioKey);
+  const source = uri ? { uri } : (entry?.source ?? null);
+  const displayLabel = label ?? entry?.label ?? 'Voice note';
+  const fallbackDuration = durationSec ?? entry?.durationSec ?? 0;
+  const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
 
   const handleTogglePlay = useCallback(async () => {
-    if (!entry || entry.source === null) return;
+    if (!source) return;
     if (status.playing) {
       player.pause();
       return;
     }
-    const duration = status.duration > 0 ? status.duration : entry.durationSec;
+    const duration = status.duration > 0 ? status.duration : fallbackDuration;
     if (status.didJustFinish || (duration > 0 && status.currentTime >= duration - 0.1)) {
       await player.seekTo(0);
     }
     player.play();
-  }, [entry, player, status.currentTime, status.didJustFinish, status.duration, status.playing]);
+  }, [fallbackDuration, player, source, status.currentTime, status.didJustFinish, status.duration, status.playing]);
 
   const handleReplay = useCallback(async () => {
-    if (!entry || entry.source === null) return;
+    if (!source) return;
     await player.seekTo(0);
     player.play();
-  }, [entry, player]);
+  }, [player, source]);
 
-  if (!entry) {
+  if (!uri && !entry) {
     return null;
   }
 
-  if (entry.source === null) {
+  if (!source) {
     return (
       <View style={[styles.card, styles.placeholderCard, compact && styles.cardCompact]}>
         <View style={styles.placeholderIcon}>
@@ -45,17 +57,17 @@ export function VoiceNotePlayer({ audioKey, compact = false }: VoiceNotePlayerPr
         </View>
         <View style={styles.meta}>
           <Text style={[styles.label, compact && styles.labelCompact]} numberOfLines={1}>
-            {entry.label}
+            {displayLabel}
           </Text>
           <Text style={styles.subLabel}>
-            Voice note · {formatDuration(entry.durationSec)} · Recording coming soon
+            Voice note · {formatDuration(fallbackDuration)} · Recording coming soon
           </Text>
         </View>
       </View>
     );
   }
 
-  const totalSec = status.duration > 0 ? status.duration : entry.durationSec;
+  const totalSec = status.duration > 0 ? status.duration : fallbackDuration;
   const currentSec = Math.min(status.currentTime || 0, totalSec);
   const progressPct = totalSec > 0 ? Math.max(0, Math.min(100, (currentSec / totalSec) * 100)) : 0;
 
@@ -79,7 +91,7 @@ export function VoiceNotePlayer({ audioKey, compact = false }: VoiceNotePlayerPr
 
         <View style={styles.meta}>
           <Text style={[styles.label, compact && styles.labelCompact]} numberOfLines={1}>
-            {entry.label}
+            {displayLabel}
           </Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${progressPct}%` }]} />

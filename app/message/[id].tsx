@@ -92,7 +92,11 @@ export default function MessageDetailScreen() {
             ) : null}
             <Text style={styles.body}>{message.body}</Text>
 
-            {message.audioKey ? (
+            {message.voiceUri ? (
+              <View style={styles.audioWrap}>
+                <VoiceNotePlayer uri={message.voiceUri} label="Voice note from him" />
+              </View>
+            ) : message.audioKey ? (
               <View style={styles.audioWrap}>
                 <VoiceNotePlayer audioKey={message.audioKey} />
               </View>

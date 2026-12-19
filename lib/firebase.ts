@@ -38,6 +38,7 @@ export const ROOM_PATHS = {
   journalMetaRoot: `${ROOT}/journalMeta`,
   journalMeta: (id: string) => `${ROOT}/journalMeta/${id}`,
   journalPhoto: (id: string) => `${ROOT}/journalPhotos/${id}`,
+  journalVoice: (id: string) => `${ROOT}/journalVoices/${id}`,
 };
 
 let appInstance: FirebaseApp | null = null;

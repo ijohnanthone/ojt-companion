@@ -11,12 +11,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS, formatShortDate } from '../../components/theme';
+import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
 import { ROOM_PATHS, rtdbGetWithTimeout, subscribeRtdb } from '../../lib/firebase';
 import { flushOutbox, JournalMetaPayload } from '../../lib/outboxSync';
+import { saveBase64VoiceToLocal } from '../../lib/voiceMedia';
 
 type LoadedPhotoState = {
   loading: boolean;
   dataUri?: string;
+  error?: string;
+};
+
+type LoadedVoiceState = {
+  loading: boolean;
+  localUri?: string;
+  durationSec?: number;
   error?: string;
 };
 
@@ -33,6 +42,7 @@ export default function MeInboxScreen() {
   const [notes, setNotes] = useState<JournalMetaPayload[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [photos, setPhotos] = useState<Record<string, LoadedPhotoState>>({});
+  const [voices, setVoices] = useState<Record<string, LoadedVoiceState>>({});
 
   useEffect(() => {
     const unsub = subscribeRtdb<Record<string, JournalMetaPayload>>(
@@ -89,6 +99,37 @@ export default function MeInboxScreen() {
     }
   }, []);
 
+  const handleLoadVoice = useCallback(async (id: string, fallbackDuration?: number) => {
+    setVoices((prev) => ({ ...prev, [id]: { loading: true } }));
+    try {
+      const payload = await rtdbGetWithTimeout<{ dataBase64?: string; durationSec?: number }>(
+        ROOM_PATHS.journalVoice(id),
+        60_000
+      );
+      if (!payload?.dataBase64) {
+        setVoices((prev) => ({
+          ...prev,
+          [id]: { loading: false, error: 'Voice note hasn’t arrived yet.' },
+        }));
+        return;
+      }
+      const localUri = saveBase64VoiceToLocal(payload.dataBase64, `inbox_${id}`);
+      setVoices((prev) => ({
+        ...prev,
+        [id]: {
+          loading: false,
+          localUri,
+          durationSec: payload.durationSec ?? fallbackDuration,
+        },
+      }));
+    } catch {
+      setVoices((prev) => ({
+        ...prev,
+        [id]: { loading: false, error: 'Could not load voice note right now.' },
+      }));
+    }
+  }, []);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
@@ -123,6 +164,7 @@ export default function MeInboxScreen() {
           <View style={styles.list}>
             {notes.map((note) => {
               const photoState = photos[note.id];
+              const voiceState = voices[note.id];
               return (
                 <View key={note.id} style={[styles.noteCard, CARD_SHADOW]}>
                   <View style={styles.noteTop}>
@@ -164,6 +206,39 @@ export default function MeInboxScreen() {
                       )}
                       {photoState?.error ? (
                         <Text style={styles.photoError}>{photoState.error}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {note.hasVoice ? (
+                    <View style={styles.photoWrap}>
+                      {voiceState?.localUri ? (
+                        <VoiceNotePlayer
+                          uri={voiceState.localUri}
+                          label="Voice note from her"
+                          durationSec={voiceState.durationSec ?? note.voiceDurationSec}
+                          compact
+                        />
+                      ) : (
+                        <Pressable
+                          onPress={() => {
+                            void handleLoadVoice(note.id, note.voiceDurationSec);
+                          }}
+                          disabled={voiceState?.loading}
+                          style={({ pressed }) => [
+                            styles.loadPhotoBtn,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          {voiceState?.loading ? (
+                            <ActivityIndicator size="small" color={COLORS.roseDark} />
+                          ) : (
+                            <Text style={styles.loadPhotoText}>🎙 Load voice note</Text>
+                          )}
+                        </Pressable>
+                      )}
+                      {voiceState?.error ? (
+                        <Text style={styles.photoError}>{voiceState.error}</Text>
                       ) : null}
                     </View>
                   ) : null}

@@ -35,7 +35,12 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow OJT Companion to record short voice notes for your partner."
+        }
+      ],
       "expo-background-task",
       [
         "expo-notifications",

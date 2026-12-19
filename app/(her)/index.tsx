@@ -209,7 +209,7 @@ export default function HerTodayScreen() {
                 {msg?.photoBase64 ? (
                   <Text style={styles.audioTag}>📷 Includes a photo</Text>
                 ) : null}
-                {msg?.audioKey ? (
+                {msg?.voiceUri || msg?.audioKey ? (
                   <Text style={styles.audioTag}>♪ Includes a voice note</Text>
                 ) : null}
               </Pressable>

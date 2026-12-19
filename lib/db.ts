@@ -19,6 +19,7 @@ export type LiveNoteRow = {
   body: string;
   audio_key: string | null;
   photo_base64: string | null;
+  voice_uri: string | null;
   updated_at: number;
 };
 
@@ -35,9 +36,11 @@ export type JournalEntryRow = {
   mood: string | null;
   text: string;
   photo_uri: string | null;
+  voice_uri: string | null;
   created_at: number;
   meta_synced: number;
   photo_synced: number;
+  voice_synced: number;
   last_error: string | null;
 };
 
@@ -85,6 +88,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       body TEXT NOT NULL,
       audio_key TEXT,
       photo_base64 TEXT,
+      voice_uri TEXT,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (date_key, slot)
     );
@@ -102,9 +106,11 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       mood TEXT,
       text TEXT NOT NULL,
       photo_uri TEXT,
+      voice_uri TEXT,
       created_at INTEGER NOT NULL,
       meta_synced INTEGER NOT NULL DEFAULT 0,
       photo_synced INTEGER NOT NULL DEFAULT 0,
+      voice_synced INTEGER NOT NULL DEFAULT 1,
       last_error TEXT
     );
 
@@ -125,6 +131,21 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     await db.execAsync('ALTER TABLE live_notes_cache ADD COLUMN photo_base64 TEXT');
   } catch {
     // Column already exists on fresh or migrated DBs
+  }
+  try {
+    await db.execAsync('ALTER TABLE live_notes_cache ADD COLUMN voice_uri TEXT');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync('ALTER TABLE journal_entries ADD COLUMN voice_uri TEXT');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync('ALTER TABLE journal_entries ADD COLUMN voice_synced INTEGER NOT NULL DEFAULT 1');
+  } catch {
+    // Column already exists
   }
 }
 
@@ -229,7 +250,7 @@ export async function saveDailyLock(
 export async function getCachedLiveNote(dateKey: string, slot: string): Promise<LiveNoteRow | null> {
   const db = await getDb();
   return await db.getFirstAsync<LiveNoteRow>(
-    'SELECT date_key, slot, title, body, audio_key, photo_base64, updated_at FROM live_notes_cache WHERE date_key = ? AND slot = ?',
+    'SELECT date_key, slot, title, body, audio_key, photo_base64, voice_uri, updated_at FROM live_notes_cache WHERE date_key = ? AND slot = ?',
     dateKey,
     slot
   );
@@ -242,17 +263,19 @@ export async function upsertLiveNoteCache(note: {
   body: string;
   audioKey?: string | null;
   photoBase64?: string | null;
+  voiceUri?: string | null;
   updatedAt?: number;
 }): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO live_notes_cache (date_key, slot, title, body, audio_key, photo_base64, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO live_notes_cache (date_key, slot, title, body, audio_key, photo_base64, voice_uri, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(date_key, slot) DO UPDATE SET
        title = excluded.title,
        body = excluded.body,
        audio_key = excluded.audio_key,
        photo_base64 = COALESCE(excluded.photo_base64, live_notes_cache.photo_base64),
+       voice_uri = COALESCE(excluded.voice_uri, live_notes_cache.voice_uri),
        updated_at = excluded.updated_at`,
     note.dateKey,
     note.slot,
@@ -260,6 +283,7 @@ export async function upsertLiveNoteCache(note: {
     note.body,
     note.audioKey ?? null,
     note.photoBase64 ?? null,
+    note.voiceUri ?? null,
     note.updatedAt ?? Date.now()
   );
 }
@@ -303,20 +327,23 @@ export async function insertJournalEntry(entry: {
   mood?: string | null;
   text: string;
   photoUri?: string | null;
+  voiceUri?: string | null;
   createdAt?: number;
 }): Promise<void> {
   const db = await getDb();
   await db.runAsync(
     `INSERT INTO journal_entries
-      (id, date_key, mood, text, photo_uri, created_at, meta_synced, photo_synced, last_error)
-     VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL)`,
+      (id, date_key, mood, text, photo_uri, voice_uri, created_at, meta_synced, photo_synced, voice_synced, last_error)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
     entry.id,
     entry.dateKey,
     entry.mood ?? null,
     entry.text,
     entry.photoUri ?? null,
+    entry.voiceUri ?? null,
     entry.createdAt ?? Date.now(),
-    entry.photoUri ? 0 : 1
+    entry.photoUri ? 0 : 1,
+    entry.voiceUri ? 0 : 1
   );
 }
 
@@ -338,7 +365,12 @@ export async function getJournalEntryById(id: string): Promise<JournalEntryRow |
 
 export async function updateJournalSyncFlags(
   id: string,
-  updates: { metaSynced?: boolean; photoSynced?: boolean; lastError?: string | null }
+  updates: {
+    metaSynced?: boolean;
+    photoSynced?: boolean;
+    voiceSynced?: boolean;
+    lastError?: string | null;
+  }
 ): Promise<void> {
   const db = await getDb();
   const sets: string[] = [];
@@ -351,6 +383,10 @@ export async function updateJournalSyncFlags(
   if (updates.photoSynced !== undefined) {
     sets.push('photo_synced = ?');
     params.push(updates.photoSynced ? 1 : 0);
+  }
+  if (updates.voiceSynced !== undefined) {
+    sets.push('voice_synced = ?');
+    params.push(updates.voiceSynced ? 1 : 0);
   }
   if (updates.lastError !== undefined) {
     sets.push('last_error = ?');

@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DiagnosticsModal } from '../../components/DiagnosticsModal';
 import { CARD_SHADOW, COLORS, formatTimestamp } from '../../components/theme';
+import { RecordedVoiceClip, VoiceNoteRecorder } from '../../components/VoiceNoteRecorder';
 import { ROOM_PATHS, subscribeRtdb } from '../../lib/firebase';
 import { MEDIA_REGISTRY } from '../../lib/mediaRegistry';
 import {
@@ -57,6 +58,7 @@ export default function MeLiveNoteScreen() {
   const [body, setBody] = useState('');
   const [audioKey, setAudioKey] = useState<string | null>(null);
   const [pickedPhoto, setPickedPhoto] = useState<PickedPhoto | null>(null);
+  const [recordedVoice, setRecordedVoice] = useState<RecordedVoiceClip | null>(null);
   const [latestNudge, setLatestNudge] = useState<HeartNudgePayload | null>(null);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
@@ -180,18 +182,22 @@ export default function MeLiveNoteScreen() {
         audioKey,
         pickedPhotoUri: pickedPhoto?.uri ?? null,
         sourceDims: pickedPhoto ? { width: pickedPhoto.width, height: pickedPhoto.height } : undefined,
+        recordedVoiceUri: recordedVoice?.uri ?? null,
+        voiceDurationSec: recordedVoice?.durationSec,
       });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTitle('');
       setBody('');
       setPickedPhoto(null);
+      setRecordedVoice(null);
       setFeedback(`Scheduled note saved for ${trimmedDate} (${SLOT_SHORT_LABELS[slot]}).`);
-    } catch {
-      setFeedback('Could not save scheduled note right now.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save scheduled note right now.';
+      setFeedback(msg);
     } finally {
       setSaving(false);
     }
-  }, [audioKey, body, dateKey, pickedPhoto, slot, title]);
+  }, [audioKey, body, dateKey, pickedPhoto, recordedVoice, slot, title]);
 
   const progress = todayKey ? getOjtProgress(todayKey) : null;
   const progressTitle =
@@ -385,6 +391,11 @@ export default function MeLiveNoteScreen() {
                   <Text style={styles.attachBtnText}>+ Attach Photo (Auto-compressed)</Text>
                 </Pressable>
               )}
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Optional Voice Message (Auto-compressed)</Text>
+              <VoiceNoteRecorder value={recordedVoice} onChange={setRecordedVoice} />
             </View>
 
             {feedback ? <Text style={styles.successText}>{feedback}</Text> : null}

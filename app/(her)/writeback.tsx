@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS, formatShortDate } from '../../components/theme';
+import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
+import { RecordedVoiceClip, VoiceNoteRecorder } from '../../components/VoiceNoteRecorder';
 import {
   getSetting,
   JournalEntryRow,
@@ -39,11 +41,13 @@ function getEntryStatusLabel(entry: JournalEntryRow): {
   color: string;
   bg: string;
 } {
-  if (entry.meta_synced === 1 && (!entry.photo_uri || entry.photo_synced === 1)) {
+  const photoOk = !entry.photo_uri || entry.photo_synced === 1;
+  const voiceOk = !entry.voice_uri || entry.voice_synced === 1;
+  if (entry.meta_synced === 1 && photoOk && voiceOk) {
     return { label: 'Delivered', color: COLORS.sage, bg: '#EEF4EF' };
   }
-  if (entry.meta_synced === 1 && entry.photo_uri && entry.photo_synced === 0) {
-    return { label: 'Text sent, photo waiting', color: COLORS.amber, bg: '#FBF2E8' };
+  if (entry.meta_synced === 1 && (!photoOk || !voiceOk)) {
+    return { label: 'Text sent, media waiting', color: COLORS.amber, bg: '#FBF2E8' };
   }
   return { label: 'Saved safely on your phone', color: COLORS.roseDark, bg: COLORS.blush };
 }
@@ -52,6 +56,7 @@ export default function HerWriteBackScreen() {
   const [mood, setMood] = useState<string | null>('Grateful');
   const [text, setText] = useState('');
   const [pickedPhotoUri, setPickedPhotoUri] = useState<string | null>(null);
+  const [recordedVoice, setRecordedVoice] = useState<RecordedVoiceClip | null>(null);
   const [wifiOnly, setWifiOnly] = useState(false);
   const [entries, setEntries] = useState<JournalEntryRow[]>([]);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
@@ -121,28 +126,35 @@ export default function HerWriteBackScreen() {
   }, []);
 
   const handleSaveEntry = useCallback(async () => {
-    if (saving || (!text.trim() && !pickedPhotoUri)) return;
+    if (saving || (!text.trim() && !pickedPhotoUri && !recordedVoice)) return;
     setSaving(true);
     setFeedback(null);
     try {
       const dateKey = await getEffectiveTodayKey();
+      const fallbackText = recordedVoice
+        ? 'Sent a voice note for you'
+        : 'Sent a photo for you';
       await saveAndQueueJournalEntry({
         dateKey,
         mood,
-        text: text.trim() || 'Sent a photo for you',
+        text: text.trim() || fallbackText,
         pickedPhotoUri,
+        recordedVoiceUri: recordedVoice?.uri ?? null,
+        voiceDurationSec: recordedVoice?.durationSec,
       });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setText('');
       setPickedPhotoUri(null);
+      setRecordedVoice(null);
       setFeedback('Saved safely on your phone ♡');
       await loadData();
-    } catch {
-      setFeedback('Could not save your note. Please try again.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save your note. Please try again.';
+      setFeedback(msg);
     } finally {
       setSaving(false);
     }
-  }, [loadData, mood, pickedPhotoUri, saving, text]);
+  }, [loadData, mood, pickedPhotoUri, recordedVoice, saving, text]);
 
   const statusTone =
     syncStatus === 'Delivered'
@@ -241,6 +253,8 @@ export default function HerWriteBackScreen() {
               </Pressable>
             )}
 
+            <VoiceNoteRecorder value={recordedVoice} onChange={setRecordedVoice} />
+
             <View style={styles.wifiRow}>
               <View style={styles.wifiLabelWrap}>
                 <Text style={styles.wifiTitle}>Wait for Wi-Fi for photos</Text>
@@ -262,10 +276,10 @@ export default function HerWriteBackScreen() {
               onPress={() => {
                 void handleSaveEntry();
               }}
-              disabled={saving || (!text.trim() && !pickedPhotoUri)}
+              disabled={saving || (!text.trim() && !pickedPhotoUri && !recordedVoice)}
               style={({ pressed }) => [
                 styles.saveBtn,
-                (saving || (!text.trim() && !pickedPhotoUri)) && styles.btnDisabled,
+                (saving || (!text.trim() && !pickedPhotoUri && !recordedVoice)) && styles.btnDisabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -306,6 +320,14 @@ export default function HerWriteBackScreen() {
 
                     {entry.photo_uri ? (
                       <Image source={{ uri: entry.photo_uri }} style={styles.entryThumb} />
+                    ) : null}
+
+                    {entry.voice_uri ? (
+                      <VoiceNotePlayer
+                        uri={entry.voice_uri}
+                        label="Your voice note"
+                        compact
+                      />
                     ) : null}
 
                     <Text style={styles.entryTime}>{formatShortDate(entry.created_at)}</Text>

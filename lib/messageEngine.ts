@@ -71,6 +71,7 @@ export type ResolvedMessage = {
   body: string;
   audioKey: string | null;
   photoBase64?: string | null;
+  voiceUri?: string | null;
   badgeLabel: string;
 };
 
@@ -196,6 +197,7 @@ export async function resolveDailyMessage(
       body: live.body,
       audioKey: live.audio_key,
       photoBase64: live.photo_base64 ?? null,
+      voiceUri: live.voice_uri ?? null,
       badgeLabel: 'Live Note',
     };
   }
@@ -289,6 +291,7 @@ export async function getMessageById(id: string): Promise<ResolvedMessage | null
           body: live.body,
           audioKey: live.audio_key,
           photoBase64: live.photo_base64 ?? null,
+          voiceUri: live.voice_uri ?? null,
           badgeLabel: 'Live Note',
         };
       }
