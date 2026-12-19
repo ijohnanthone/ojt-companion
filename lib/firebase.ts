@@ -9,7 +9,8 @@ import {
   Unsubscribe,
 } from 'firebase/database';
 
-const ROOM_ID = process.env.EXPO_PUBLIC_ROOM_ID?.trim() || 'room';
+const RAW_ROOM_ID = (process.env.EXPO_PUBLIC_ROOM_ID?.trim() || '0328').replace(/^\/+|\/+$/g, '');
+const ROOM_ID = RAW_ROOM_ID.startsWith('room/') ? RAW_ROOM_ID.slice(5) : RAW_ROOM_ID;
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY?.trim() || '',
@@ -21,9 +22,9 @@ const firebaseConfig = {
 
 /**
  * Room-scoped RTDB paths (free Spark plan, Realtime Database ONLY).
- * Defaults to `/room/...` when EXPO_PUBLIC_ROOM_ID is unset or set to "room".
+ * Every read/write lives under `room/${ROOM_ID}/...` (defaults to `room/0328`).
  */
-const ROOT = ROOM_ID === 'room' ? 'room' : ROOM_ID;
+const ROOT = `room/${ROOM_ID}`;
 
 export const ROOM_PATHS = {
   canvasLatest: `${ROOT}/canvas/latest`,
