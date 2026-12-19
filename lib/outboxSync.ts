@@ -1,0 +1,533 @@
+import NetInfo from '@react-native-community/netinfo';
+import {
+  enqueueOutboxItem,
+  getPendingOutboxByLane,
+  getPendingOutboxCounts,
+  getSetting,
+  insertJournalEntry,
+  markOutboxItemFailed,
+  markOutboxItemSent,
+  OutboxItemRow,
+  updateJournalSyncFlags,
+  upsertCanvasCache,
+  upsertLiveNoteCache,
+} from './db';
+import {
+  isFirebaseConfigured,
+  ROOM_PATHS,
+  rtdbGetWithTimeout,
+  rtdbSetWithTimeout,
+} from './firebase';
+import { processAndStoreJournalPhoto, readJournalPhotoBase64 } from './journalMedia';
+import type { SlotType } from './messageEngine';
+
+export const LANE1_TIMEOUT_MS = 20_000;
+export const LANE2_TIMEOUT_MS = 60_000;
+export const SNAPSHOT_TIMEOUT_MS = 15_000;
+export const RETRY_DELAY_MS = 8_000;
+export const WIFI_ONLY_PHOTOS_KEY = 'wifi_only_photos';
+
+export type DoodleStroke = {
+  color: string;
+  width: number;
+  /** Normalized coordinates 0.0–1.0 */
+  points: { x: number; y: number }[];
+};
+
+export type DoodlePacket = {
+  id: string;
+  author: 'me' | 'her';
+  strokes: DoodleStroke[];
+  updatedAt: number;
+};
+
+export type HeartNudgePayload = {
+  id: string;
+  sender: 'me' | 'her';
+  note: string;
+  sentAt: number;
+};
+
+export type JournalMetaPayload = {
+  id: string;
+  dateKey: string;
+  mood: string | null;
+  text: string;
+  hasPhoto: boolean;
+  createdAt: number;
+};
+
+type JournalPhotoQueuePayload = {
+  journalId: string;
+  photoUri: string;
+  dateKey: string;
+  createdAt: number;
+};
+
+export type GentleSyncStatus =
+  | 'Saved safely on your phone'
+  | 'Sending quietly...'
+  | 'Delivered';
+
+export type SyncStateSnapshot = {
+  status: GentleSyncStatus;
+  isFlushing: boolean;
+  pendingLane1: number;
+  pendingLane2: number;
+  lastFlushAt: number | null;
+  lastError: string | null;
+};
+
+export type OutboxFlushResult = {
+  skipped: boolean;
+  reason?: string;
+  lane1Sent: number;
+  lane1Failed: number;
+  lane2Sent: number;
+  lane2Failed: number;
+  lane2SkippedWifiOnly: boolean;
+};
+
+let activeFlushPromise: Promise<OutboxFlushResult> | null = null;
+let lastState: SyncStateSnapshot = {
+  status: 'Saved safely on your phone',
+  isFlushing: false,
+  pendingLane1: 0,
+  pendingLane2: 0,
+  lastFlushAt: null,
+  lastError: null,
+};
+
+const listeners = new Set<(snapshot: SyncStateSnapshot) => void>();
+
+function emitSyncState(patch: Partial<SyncStateSnapshot>): void {
+  lastState = { ...lastState, ...patch };
+  for (const listener of listeners) {
+    listener(lastState);
+  }
+}
+
+export function getSyncStatusSnapshot(): SyncStateSnapshot {
+  return lastState;
+}
+
+export function subscribeSyncState(
+  listener: (snapshot: SyncStateSnapshot) => void
+): () => void {
+  listeners.add(listener);
+  listener(lastState);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function makeId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Wraps a single network upload with hard timeout + max 1 automatic retry after 8s.
+ * Battery-safe: never tight-loops.
+ */
+async function sendWithOneRetry(
+  runAttempt: () => Promise<void>
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await runAttempt();
+    return { ok: true };
+  } catch {
+    await delay(RETRY_DELAY_MS);
+    try {
+      await runAttempt();
+      return { ok: true };
+    } catch (retryErr) {
+      return { ok: false, error: errorText(retryErr) };
+    }
+  }
+}
+
+async function refreshPendingCounts(statusOverride?: GentleSyncStatus): Promise<void> {
+  const counts = await getPendingOutboxCounts();
+  const nextStatus: GentleSyncStatus =
+    statusOverride ?? (counts.total > 0 ? 'Saved safely on your phone' : 'Delivered');
+  emitSyncState({
+    pendingLane1: counts.lane1,
+    pendingLane2: counts.lane2,
+    status: nextStatus,
+  });
+}
+
+// --- Offline-First Enqueue APIs ---
+
+export async function queueHeartNudge(
+  sender: 'me' | 'her',
+  note = 'Thinking of you'
+): Promise<HeartNudgePayload> {
+  const payload: HeartNudgePayload = {
+    id: makeId('heart'),
+    sender,
+    note,
+    sentAt: Date.now(),
+  };
+
+  await enqueueOutboxItem({
+    id: payload.id,
+    lane: 1,
+    kind: 'heart_nudge',
+    refPath: ROOM_PATHS.nudgeLatest,
+    payloadJson: JSON.stringify(payload),
+    createdAt: payload.sentAt,
+  });
+
+  await refreshPendingCounts('Saved safely on your phone');
+  flushOutboxQuietly('heart_nudge');
+  return payload;
+}
+
+export async function queueDoodlePacket(packet: DoodlePacket): Promise<DoodlePacket> {
+  const serialized = JSON.stringify(packet);
+
+  // Mirror immediately into SQLite so canvas never goes blank offline
+  await upsertCanvasCache({
+    id: 'latest',
+    strokesJson: JSON.stringify(packet.strokes),
+    author: packet.author,
+    updatedAt: packet.updatedAt,
+  });
+
+  await enqueueOutboxItem({
+    id: packet.id,
+    lane: 1,
+    kind: 'doodle',
+    refPath: ROOM_PATHS.canvasLatest,
+    payloadJson: serialized,
+    createdAt: packet.updatedAt,
+  });
+
+  await refreshPendingCounts('Saved safely on your phone');
+  flushOutboxQuietly('doodle');
+  return packet;
+}
+
+export async function queueLiveNoteOverride(
+  dateKey: string,
+  slot: SlotType,
+  note: { title: string; body: string; audioKey?: string | null }
+): Promise<void> {
+  const now = Date.now();
+  const payload = {
+    title: note.title.trim(),
+    body: note.body.trim(),
+    audioKey: note.audioKey ?? null,
+    updatedAt: now,
+  };
+
+  await upsertLiveNoteCache({
+    dateKey,
+    slot,
+    title: payload.title,
+    body: payload.body,
+    audioKey: payload.audioKey,
+    updatedAt: now,
+  });
+
+  await enqueueOutboxItem({
+    id: makeId(`live_${dateKey}_${slot}`),
+    lane: 1,
+    kind: 'live_note',
+    refPath: ROOM_PATHS.liveNote(dateKey, slot),
+    payloadJson: JSON.stringify(payload),
+    createdAt: now,
+  });
+
+  await refreshPendingCounts('Saved safely on your phone');
+  flushOutboxQuietly('live_note');
+}
+
+export async function saveAndQueueJournalEntry(input: {
+  dateKey: string;
+  mood?: string | null;
+  text: string;
+  pickedPhotoUri?: string | null;
+}): Promise<{ id: string; photoUri: string | null }> {
+  const id = makeId('journal');
+  const createdAt = Date.now();
+  let permanentPhotoUri: string | null = null;
+
+  if (input.pickedPhotoUri) {
+    const stored = await processAndStoreJournalPhoto(input.pickedPhotoUri, id);
+    permanentPhotoUri = stored.uri;
+  }
+
+  // Insert journal row locally first (meta_synced = 0, photo_synced = 0 if photo exists else 1)
+  await insertJournalEntry({
+    id,
+    dateKey: input.dateKey,
+    mood: input.mood ?? null,
+    text: input.text.trim(),
+    photoUri: permanentPhotoUri,
+    createdAt,
+  });
+
+  // Lane 1: tiny ~0.5 KB text metadata
+  const metaPayload: JournalMetaPayload = {
+    id,
+    dateKey: input.dateKey,
+    mood: input.mood ?? null,
+    text: input.text.trim(),
+    hasPhoto: Boolean(permanentPhotoUri),
+    createdAt,
+  };
+  await enqueueOutboxItem({
+    id: `meta_${id}`,
+    lane: 1,
+    kind: 'journal_meta',
+    refPath: ROOM_PATHS.journalMeta(id),
+    payloadJson: JSON.stringify(metaPayload),
+    createdAt,
+  });
+
+  // Lane 2: Base64 JPEG encoded lazily during flush
+  if (permanentPhotoUri) {
+    const photoQueuePayload: JournalPhotoQueuePayload = {
+      journalId: id,
+      photoUri: permanentPhotoUri,
+      dateKey: input.dateKey,
+      createdAt,
+    };
+    await enqueueOutboxItem({
+      id: `photo_${id}`,
+      lane: 2,
+      kind: 'journal_photo',
+      refPath: ROOM_PATHS.journalPhoto(id),
+      payloadJson: JSON.stringify(photoQueuePayload),
+      createdAt,
+    });
+  }
+
+  await refreshPendingCounts('Saved safely on your phone');
+  flushOutboxQuietly('journal_entry');
+  return { id, photoUri: permanentPhotoUri };
+}
+
+// --- Lane Processors ---
+
+async function flushLane1Item(item: OutboxItemRow): Promise<boolean> {
+  const parsed = JSON.parse(item.payload_json) as Record<string, unknown>;
+  const result = await sendWithOneRetry(() =>
+    rtdbSetWithTimeout(item.ref_path, parsed, LANE1_TIMEOUT_MS)
+  );
+
+  if (result.ok) {
+    await markOutboxItemSent(item.id);
+    if (item.kind === 'journal_meta' && typeof parsed.id === 'string') {
+      await updateJournalSyncFlags(parsed.id, { metaSynced: true, lastError: null });
+    }
+    return true;
+  }
+
+  await markOutboxItemFailed(item.id, result.error);
+  if (item.kind === 'journal_meta' && typeof parsed.id === 'string') {
+    await updateJournalSyncFlags(parsed.id, { lastError: result.error });
+  }
+  return false;
+}
+
+async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
+  const meta = JSON.parse(item.payload_json) as JournalPhotoQueuePayload;
+
+  let base64: string;
+  try {
+    base64 = await readJournalPhotoBase64(meta.photoUri);
+  } catch (err) {
+    const msg = errorText(err);
+    await markOutboxItemFailed(item.id, msg);
+    await updateJournalSyncFlags(meta.journalId, { lastError: msg });
+    return false;
+  }
+
+  const uploadPayload = {
+    id: meta.journalId,
+    dateKey: meta.dateKey,
+    mimeType: 'image/jpeg',
+    dataBase64: base64,
+    uploadedAt: Date.now(),
+  };
+
+  const result = await sendWithOneRetry(() =>
+    rtdbSetWithTimeout(item.ref_path, uploadPayload, LANE2_TIMEOUT_MS)
+  );
+
+  if (result.ok) {
+    await markOutboxItemSent(item.id);
+    await updateJournalSyncFlags(meta.journalId, { photoSynced: true, lastError: null });
+    return true;
+  }
+
+  await markOutboxItemFailed(item.id, result.error);
+  await updateJournalSyncFlags(meta.journalId, { lastError: result.error });
+  return false;
+}
+
+/**
+ * Pulls latest remote snapshots (live notes + canvas) into SQLite cache so the
+ * app remains populated even when signal drops again.
+ */
+export async function pullRemoteSnapshots(): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+
+  try {
+    const liveNotes = await rtdbGetWithTimeout<
+      Record<
+        string,
+        Record<string, { title: string; body: string; audioKey?: string | null; updatedAt?: number }>
+      >
+    >(ROOM_PATHS.liveNotesRoot, SNAPSHOT_TIMEOUT_MS);
+
+    if (liveNotes && typeof liveNotes === 'object') {
+      for (const [dateKey, slotsObj] of Object.entries(liveNotes)) {
+        if (!slotsObj || typeof slotsObj !== 'object') continue;
+        for (const [slot, note] of Object.entries(slotsObj)) {
+          if (note && typeof note.title === 'string' && typeof note.body === 'string') {
+            await upsertLiveNoteCache({
+              dateKey,
+              slot,
+              title: note.title,
+              body: note.body,
+              audioKey: note.audioKey ?? null,
+              updatedAt: note.updatedAt ?? Date.now(),
+            });
+          }
+        }
+      }
+    }
+  } catch {
+    // Non-fatal on weak signal
+  }
+
+  try {
+    const canvas = await rtdbGetWithTimeout<DoodlePacket>(
+      ROOM_PATHS.canvasLatest,
+      SNAPSHOT_TIMEOUT_MS
+    );
+    if (canvas && Array.isArray(canvas.strokes)) {
+      await upsertCanvasCache({
+        id: 'latest',
+        strokesJson: JSON.stringify(canvas.strokes),
+        author: canvas.author ?? 'me',
+        updatedAt: canvas.updatedAt ?? Date.now(),
+      });
+    }
+  } catch {
+    // Non-fatal on weak signal
+  }
+}
+
+async function runFlushInternal(): Promise<OutboxFlushResult> {
+  const result: OutboxFlushResult = {
+    skipped: false,
+    lane1Sent: 0,
+    lane1Failed: 0,
+    lane2Sent: 0,
+    lane2Failed: 0,
+    lane2SkippedWifiOnly: false,
+  };
+
+  if (!isFirebaseConfigured()) {
+    await refreshPendingCounts('Saved safely on your phone');
+    return { ...result, skipped: true, reason: 'firebase_unconfigured' };
+  }
+
+  const netState = await NetInfo.fetch();
+  if (!netState.isConnected || netState.isInternetReachable === false) {
+    await refreshPendingCounts('Saved safely on your phone');
+    return { ...result, skipped: true, reason: 'offline' };
+  }
+
+  emitSyncState({ isFlushing: true, status: 'Sending quietly...', lastError: null });
+
+  try {
+    // ALWAYS flush ALL Lane 1 items first (nudges, doodles, journalMeta, liveNotes)
+    const lane1Items = await getPendingOutboxByLane(1);
+    for (const item of lane1Items) {
+      const ok = await flushLane1Item(item);
+      if (ok) result.lane1Sent += 1;
+      else result.lane1Failed += 1;
+    }
+
+    // Check Wi-Fi-only preference before starting Lane 2 photo uploads
+    const wifiOnlyRaw = await getSetting(WIFI_ONLY_PHOTOS_KEY);
+    const wifiOnlyEnabled = wifiOnlyRaw === 'true';
+    const isWifi = netState.type === 'wifi';
+
+    const lane2Items = await getPendingOutboxByLane(2);
+    if (wifiOnlyEnabled && !isWifi && lane2Items.length > 0) {
+      result.lane2SkippedWifiOnly = true;
+    } else {
+      for (const item of lane2Items) {
+        const ok = await flushLane2Item(item);
+        if (ok) result.lane2Sent += 1;
+        else result.lane2Failed += 1;
+      }
+    }
+
+    await pullRemoteSnapshots();
+
+    const remaining = await getPendingOutboxCounts();
+    emitSyncState({
+      isFlushing: false,
+      pendingLane1: remaining.lane1,
+      pendingLane2: remaining.lane2,
+      lastFlushAt: Date.now(),
+      status: remaining.total === 0 ? 'Delivered' : 'Saved safely on your phone',
+      lastError:
+        result.lane1Failed + result.lane2Failed > 0
+          ? `${result.lane1Failed + result.lane2Failed} item(s) waiting for stronger signal`
+          : null,
+    });
+
+    return result;
+  } catch (err) {
+    const msg = errorText(err);
+    emitSyncState({
+      isFlushing: false,
+      status: 'Saved safely on your phone',
+      lastError: msg,
+    });
+    return { ...result, skipped: false, reason: msg };
+  }
+}
+
+/**
+ * Single-flight outbox flush so NetInfo, AppState, pull-to-refresh, and
+ * WorkManager background tasks never race or double-upload.
+ */
+export async function flushOutbox(options?: { reason?: string }): Promise<OutboxFlushResult> {
+  if (activeFlushPromise) {
+    return activeFlushPromise;
+  }
+  void options?.reason;
+  activeFlushPromise = runFlushInternal().finally(() => {
+    activeFlushPromise = null;
+  });
+  return activeFlushPromise;
+}
+
+export function flushOutboxQuietly(reason?: string): void {
+  flushOutbox({ reason }).catch(() => {
+    // Swallowed intentionally: offline-first outbox retries on next trigger
+  });
+}
+
+export async function isWifiOnlyPhotosEnabled(): Promise<boolean> {
+  return (await getSetting(WIFI_ONLY_PHOTOS_KEY)) === 'true';
+}
