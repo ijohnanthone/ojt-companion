@@ -56,4 +56,4 @@
 | M2 | `lib/db.ts`, `data/*.json`, `lib/messageEngine.ts`, `lib/mediaRegistry.ts`, `lib/notificationScheduler.ts` | PASS |
 | M3 | `lib/firebase.ts`, `lib/journalMedia.ts`, `lib/outboxSync.ts`, `lib/backgroundSync.ts` | PASS |
 | M4 | `app/_layout.tsx`, Her/Me tabs, `app/message/[id].tsx`, `components/VoiceNotePlayer.tsx`, Diagnostics modal | PASS |
-| M5 | Full `npx tsc --noEmit`, parity check, zero-deprecated audit, EAS build + weak-signal test commands | PENDING |
+| M5 | Full `npx tsc --noEmit`, parity check, zero-deprecated audit, EAS build + weak-signal test commands | PASS |
