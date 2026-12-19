@@ -7,9 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#FFF8F5"
-    },
     "ios": {
       "supportsTablet": true
     },
@@ -37,7 +34,16 @@
       "expo-audio",
       "expo-background-task",
       "expo-notifications",
-      "expo-image-picker"
+      "expo-image-picker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class androidx.room.RoomDatabase { *; }\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class androidx.work.InputMerger { *; }\n-keep class * extends androidx.work.InputMerger { *; }"
+          }
+        }
+      ],
+      "expo-asset"
     ]
   }
 }
