@@ -1,0 +1,26 @@
+[
+  {
+    "id": "voice-hold-01",
+    "kind": "hold_hand",
+    "title": "Hold My Hand",
+    "subtitle": "Soft heartbeat rhythm & calming voice clip",
+    "durationLabel": "0:45",
+    "audioKey": "hold_hand_calm_01"
+  },
+  {
+    "id": "voice-call-01",
+    "kind": "pretend_call",
+    "title": "Morning Walk With Me",
+    "subtitle": "A quick pretend call before your shift starts",
+    "durationLabel": "1:20",
+    "audioKey": "pretend_call_morning_01"
+  },
+  {
+    "id": "voice-call-02",
+    "kind": "pretend_call",
+    "title": "Late-Night Wind Down",
+    "subtitle": "For quiet nights when signal won't cooperate",
+    "durationLabel": "1:45",
+    "audioKey": "pretend_call_night_01"
+  }
+]

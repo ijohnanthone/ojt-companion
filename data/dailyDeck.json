@@ -1,0 +1,74 @@
+[
+  {
+    "id": "day-m-001",
+    "slot": "morning",
+    "title": "Good morning, brave heart",
+    "body": "Eat a real breakfast before you head out—even just toast or a warm drink counts. You don't have to carry the whole community today; just show up with your gentle heart.",
+    "audioKey": "morning_warm_01",
+    "tag": "breakfast"
+  },
+  {
+    "id": "day-l-001",
+    "slot": "lunch",
+    "title": "Pause and breathe at noon",
+    "body": "Close the intake folder for 20 minutes. Drink a full glass of water, eat something warm, and drop your shoulders away from your ears. I'm cheering for you from right here.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-n-001",
+    "slot": "night",
+    "title": "You made it through today",
+    "body": "Tell me one tiny thing that happened today—good, weird, or tiring. Wash your face, eat dinner if you haven't yet, and let today stay outside your bedroom door.",
+    "audioKey": null,
+    "tag": "dinner"
+  },
+  {
+    "id": "day-m-002",
+    "slot": "morning",
+    "title": "Small steps still count",
+    "body": "Pack your tumbler and an extra snack before leaving. If today feels slow or messy with paperwork, remember why people trust you: you listen with real kindness.",
+    "audioKey": null,
+    "tag": "breakfast"
+  },
+  {
+    "id": "day-l-002",
+    "slot": "lunch",
+    "title": "Eat before you help anyone else",
+    "body": "Social work rule number one today: you can't pour from an empty lunchbox. Take five slow breaths, text me a heart when signal pops up, or save a note for later.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-n-002",
+    "slot": "night",
+    "title": "Set the heavy stories down",
+    "body": "Whatever stories you heard today, you honored them just by listening. You're allowed to rest now. Dinner first, cozy clothes second, and I'll be waiting in the inbox.",
+    "audioKey": "night_rest_01",
+    "tag": "dinner"
+  },
+  {
+    "id": "day-m-003",
+    "slot": "morning",
+    "title": "Lucky charm in your pocket",
+    "body": "Sending you good luck for every client meeting, home visit, and signature today. Have breakfast, lace up, and remember someone loves you more than you know.",
+    "audioKey": null,
+    "tag": "breakfast"
+  },
+  {
+    "id": "day-l-003",
+    "slot": "lunch",
+    "title": "Midday check-in",
+    "body": "How's your energy from 1 to 10? Sit in the shade, chew slowly, and drink water. Half the day is already done, and you're doing better than you think.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-n-003",
+    "slot": "night",
+    "title": "How was your day, love?",
+    "body": "You survived another full shift of showing up for others. Now it's your turn to be taken care of. Have a proper dinner and leave me a little note or doodle tonight.",
+    "audioKey": null,
+    "tag": "dinner"
+  }
+]

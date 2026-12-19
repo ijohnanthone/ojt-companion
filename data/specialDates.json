@@ -1,0 +1,101 @@
+[
+  {
+    "id": "special-0107-m",
+    "mmdd": "01-07",
+    "slot": "morning",
+    "occasion": "Day 1 of OJT",
+    "title": "Happy Day 1, my love!",
+    "body": "Ninety days starts right now, and I couldn't be prouder of the social worker you're becoming. Eat a good breakfast, take a deep breath at the gate, and know I'm right beside you all day.",
+    "audioKey": "special_day1_01"
+  },
+  {
+    "id": "special-0107-l",
+    "mmdd": "01-07",
+    "slot": "lunch",
+    "occasion": "Day 1 of OJT",
+    "title": "First lunch break on duty",
+    "body": "You got through your very first morning! Eat well, hydrate, and soak it in. Even when signal disappears, this little corner stays warm for you.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0107-n",
+    "mmdd": "01-07",
+    "slot": "night",
+    "occasion": "Day 1 of OJT",
+    "title": "Day 1 complete — 89 to go",
+    "body": "You did it! Tell me everything about your first day—the supervisors, the office, what felt surprising. Tonight you deserve extra rest and a real dinner.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0128-m",
+    "mmdd": "01-28",
+    "slot": "morning",
+    "occasion": "1st Monthsary",
+    "title": "Happy Monthsary, baby",
+    "body": "Three weeks into OJT and another month of loving you. Distance and one-bar signal haven't dimmed a single thing. Eat breakfast and smile—tonight we celebrate in our little room.",
+    "audioKey": "monthsary_01"
+  },
+  {
+    "id": "special-0128-l",
+    "mmdd": "01-28",
+    "slot": "lunch",
+    "occasion": "1st Monthsary",
+    "title": "Monthsary lunch hug",
+    "body": "Consider this a long midday hug delivered straight to your lunch table. I'm so lucky to walk through these months with you, even when we're miles apart.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0128-n",
+    "mmdd": "01-28",
+    "slot": "night",
+    "occasion": "1st Monthsary",
+    "title": "Still my favorite person",
+    "body": "Before you sleep tonight, remember how deeply loved you are. Draw me a tiny heart on the canvas or write a note about your month so far. Happy monthsary, love.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0214-m",
+    "mmdd": "02-14",
+    "slot": "morning",
+    "occasion": "Valentine's Day",
+    "title": "Happy Valentine's Day, love",
+    "body": "If I could teleport to your OJT site with flowers and your favorite breakfast, I would. Until I can hold your hand again, carry this note with you all day.",
+    "audioKey": "valentines_01"
+  },
+  {
+    "id": "special-0214-l",
+    "mmdd": "02-14",
+    "slot": "lunch",
+    "occasion": "Valentine's Day",
+    "title": "Valentine's lunch date (offline edition)",
+    "body": "Eat something sweet with lunch today and pretend I'm sitting right across from you stealing a bite. You make every ordinary day feel worth looking forward to.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0214-n",
+    "mmdd": "02-14",
+    "slot": "night",
+    "occasion": "Valentine's Day",
+    "title": "Every day with you is Valentine's",
+    "body": "No fancy dinner can beat getting to love you properly when this 90-day stretch wraps up. Tonight, press Hold My Hand if you miss me—I'm always right here.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0228-m",
+    "mmdd": "02-28",
+    "slot": "morning",
+    "occasion": "2nd Monthsary",
+    "title": "Happy 2nd Monthsary in the field",
+    "body": "Look how far you've come since January 7. Another month of us, another month of your quiet strength. Eat breakfast well today—I'm counting down right beside you.",
+    "audioKey": null
+  },
+  {
+    "id": "special-0328-m",
+    "mmdd": "03-28",
+    "slot": "morning",
+    "occasion": "3rd Monthsary",
+    "title": "Almost home — Happy Monthsary!",
+    "body": "Our final monthsary during OJT! You're in the home stretch now. Enjoy breakfast, soak in these last days with your coworkers, and know I can't wait to hug you properly.",
+    "audioKey": null
+  }
+]

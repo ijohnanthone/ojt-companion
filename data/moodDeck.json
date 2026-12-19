@@ -1,0 +1,58 @@
+[
+  {
+    "id": "mood-miss-01",
+    "mood": "miss_you",
+    "title": "I'm counting down too",
+    "body": "Same sky, same moon, just a temporary distance. Tap Send a Heart and know I'll carry you in my mind through the whole day.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-miss-02",
+    "mood": "miss_you",
+    "title": "Save me a story for when we talk",
+    "body": "Write down the tiniest detail about your day right now—even what you ate for lunch. I love reading the little things you notice.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-heavy-01",
+    "mood": "heavy_shift",
+    "title": "Leave the office weight here",
+    "body": "Take one deep breath in for 4 counts, hold for 4, breathe out for 6. You gave them empathy today; now give yourself gentleness.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-heavy-02",
+    "mood": "heavy_shift",
+    "title": "You handled that with grace",
+    "body": "Even if it felt awkward, rushed, or heartbreaking, showing up calmly matters more than perfection. I'm so proud of you.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-exhausted-01",
+    "mood": "exhausted",
+    "title": "Permission to do the bare minimum",
+    "body": "Drink water. Eat something easy. Lie down early. Tomorrow-you can figure out the rest—tonight-you just gets to rest.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-exhausted-02",
+    "mood": "exhausted",
+    "title": "Unclench your shoulders",
+    "body": "Notice your jaw, your forehead, and your hands. Soften all three right now. You've earned the deepest sleep tonight.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-smile-01",
+    "mood": "need_a_smile",
+    "title": "Reminder: you're ridiculously cute",
+    "body": "Even tired in your OJT ID lanyard, even with messy hair on a humid commute—you're still the person who makes my whole day brighter.",
+    "audioKey": null
+  },
+  {
+    "id": "mood-smile-02",
+    "mood": "need_a_smile",
+    "title": "Mental coupon: one hug & treat",
+    "body": "Redeemable immediately after April 7 for unlimited tight hugs, your favorite food, and zero paperwork allowed for the whole weekend.",
+    "audioKey": null
+  }
+]
