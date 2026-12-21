@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,13 +13,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DiagnosticsModal } from '../../components/DiagnosticsModal';
 import { CARD_SHADOW, COLORS } from '../../components/theme';
+import { getPastLiveNoteCount, getSetting, setSetting } from '../../lib/db';
 import {
+  DEV_DATE_OVERRIDE_KEY,
+  formatLocalDateKey,
   getDayMessages,
   getEffectiveTodayKey,
   getOjtProgress,
+  parseLocalDateTime,
   ResolvedMessage,
   SLOTS,
   SLOT_LABELS,
+  SLOT_TIMES,
   SlotType,
 } from '../../lib/messageEngine';
 import {
@@ -30,7 +36,10 @@ import {
 
 export default function HerTodayScreen() {
   const [todayKey, setTodayKey] = useState<string>('');
-  const [messages, setMessages] = useState<Record<SlotType, ResolvedMessage> | null>(null);
+  const [messages, setMessages] = useState<Record<SlotType, ResolvedMessage | null> | null>(null);
+  const [isDateOverrideActive, setIsDateOverrideActive] = useState(false);
+  const [alarmSetupDismissed, setAlarmSetupDismissed] = useState(true);
+  const [pastCount, setPastCount] = useState(0);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
   const [nudgeFeedback, setNudgeFeedback] = useState<string | null>(null);
@@ -41,10 +50,21 @@ export default function HerTodayScreen() {
 
   const loadDay = useCallback(async () => {
     try {
-      const effectiveKey = await getEffectiveTodayKey();
-      const dayMessages = await getDayMessages(effectiveKey);
+      const [effectiveKey, rawOverride, dismissedFlag] = await Promise.all([
+        getEffectiveTodayKey(),
+        getSetting(DEV_DATE_OVERRIDE_KEY),
+        getSetting('alarm_setup_dismissed'),
+      ]);
+      const overrideOn = Boolean(rawOverride && /^\d{4}-\d{2}-\d{2}$/.test(rawOverride.trim()));
+      const [dayMessages, archiveCount] = await Promise.all([
+        getDayMessages(effectiveKey),
+        getPastLiveNoteCount(effectiveKey),
+      ]);
       setTodayKey(effectiveKey);
+      setIsDateOverrideActive(overrideOn);
+      setAlarmSetupDismissed(dismissedFlag === 'true');
       setMessages(dayMessages);
+      setPastCount(archiveCount);
     } catch {
       // Keep previous content visible if offline DB momentarily busy
     }
@@ -164,58 +184,198 @@ export default function HerTodayScreen() {
           ) : null}
         </Pressable>
 
+        {!alarmSetupDismissed ? (
+          <View style={[styles.setupCard, CARD_SHADOW]}>
+            <Text style={styles.setupTitle}>Quick 30-second alarm setup</Text>
+            <Text style={styles.setupSub}>
+              Set Battery to Unrestricted and Notifications to Allow so your 4 daily notes arrive on
+              time without draining your phone.
+            </Text>
+            <View style={styles.setupActions}>
+              <Pressable
+                onPress={() => {
+                  void Linking.openSettings().catch(() => {});
+                }}
+                style={({ pressed }) => [styles.setupPrimaryBtn, pressed && styles.cardPressed]}
+              >
+                <Text style={styles.setupPrimaryBtnText}>Open App Settings</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setAlarmSetupDismissed(true);
+                  void setSetting('alarm_setup_dismissed', 'true').catch(() => {});
+                }}
+                style={({ pressed }) => [styles.setupGhostBtn, pressed && styles.cardPressed]}
+              >
+                <Text style={styles.setupGhostBtnText}>Got it</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Today’s Notes</Text>
           <Text style={styles.sectionHint}>Pull down gently to refresh</Text>
         </View>
 
         <View style={styles.slotList}>
-          {SLOTS.map((slot) => {
-            const msg = messages?.[slot];
-            return (
-              <Pressable
-                key={slot}
-                disabled={!msg}
-                onPress={() => {
-                  if (!msg) return;
-                  router.push({ pathname: '/message/[id]', params: { id: msg.id } });
-                }}
-                style={({ pressed }) => [
-                  styles.slotCard,
-                  CARD_SHADOW,
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                <View style={styles.slotTop}>
-                  <View style={[styles.slotBadge, msg?.source === 'live' && styles.liveBadge]}>
-                    <Text
-                      style={[
-                        styles.slotBadgeText,
-                        msg?.source === 'live' && styles.liveBadgeText,
-                      ]}
-                    >
-                      {msg?.badgeLabel ?? SLOT_LABELS[slot]}
+          {(() => {
+            if (progress?.phase === 'before') {
+              const liveSlots = SLOTS.filter((slot) => Boolean(messages?.[slot]));
+              if (liveSlots.length === 0) {
+                return (
+                  <View style={[styles.slotCard, CARD_SHADOW]}>
+                    <View style={styles.slotTop}>
+                      <View style={styles.slotBadge}>
+                        <Text style={styles.slotBadgeText}>Starts Jan 7, 2027</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.slotTitle}>Your daily notes begin on Jan 7</Text>
+                    <Text style={styles.slotPreview}>
+                      All 4 daily reminders and special notes are tucked safely offline and will
+                      automatically start on Day 1 of your OJT.
                     </Text>
                   </View>
-                  <Text style={styles.slotArrow}>Open →</Text>
-                </View>
+                );
+              }
+              return liveSlots.map((slot) => {
+                const msg = messages?.[slot];
+                if (!msg) return null;
+                return (
+                  <Pressable
+                    key={slot}
+                    onPress={() => {
+                      router.push({ pathname: '/message/[id]', params: { id: msg.id } });
+                    }}
+                    style={({ pressed }) => [
+                      styles.slotCard,
+                      CARD_SHADOW,
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.slotTop}>
+                      <View style={[styles.slotBadge, msg.source === 'live' && styles.liveBadge]}>
+                        <Text
+                          style={[
+                            styles.slotBadgeText,
+                            msg.source === 'live' && styles.liveBadgeText,
+                          ]}
+                        >
+                          {msg.badgeLabel}
+                        </Text>
+                      </View>
+                      <Text style={styles.slotArrow}>Open →</Text>
+                    </View>
 
-                <Text style={styles.slotTitle} numberOfLines={2}>
-                  {msg?.title ?? 'Unfolding note...'}
-                </Text>
-                <Text style={styles.slotPreview} numberOfLines={2}>
-                  {msg?.body ?? 'Preparing something gentle for this moment.'}
-                </Text>
-                {msg?.photoBase64 ? (
-                  <Text style={styles.audioTag}>📷 Includes a photo</Text>
-                ) : null}
-                {msg?.voiceUri || msg?.audioKey ? (
-                  <Text style={styles.audioTag}>♪ Includes a voice note</Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
+                    <Text style={styles.slotTitle} numberOfLines={2}>
+                      {msg.title}
+                    </Text>
+                    <Text style={styles.slotPreview} numberOfLines={2}>
+                      {msg.body}
+                    </Text>
+                    {msg.photoBase64 ? (
+                      <Text style={styles.audioTag}>📷 Includes a photo</Text>
+                    ) : null}
+                    {msg.voiceUri || msg.audioKey ? (
+                      <Text style={styles.audioTag}>♪ Includes a voice note</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              });
+            }
+
+            return SLOTS.map((slot) => {
+              const msg = messages?.[slot];
+              const isLocked =
+                !isDateOverrideActive &&
+                todayKey === formatLocalDateKey(new Date()) &&
+                Date.now() < parseLocalDateTime(todayKey, SLOT_TIMES[slot]).getTime();
+              const unlockTimeLabel = SLOT_LABELS[slot].split('·')[1]?.trim() ?? SLOT_TIMES[slot];
+
+              if (isLocked) {
+                return (
+                  <View key={slot} style={[styles.slotCard, CARD_SHADOW]}>
+                    <View style={styles.slotTop}>
+                      <View style={styles.slotBadge}>
+                        <Text style={styles.slotBadgeText}>{SLOT_LABELS[slot]}</Text>
+                      </View>
+                      <Text style={styles.slotArrow}>Sealed</Text>
+                    </View>
+
+                    <Text style={styles.slotTitle}>Waiting for its time...</Text>
+                    <Text style={styles.slotPreview}>
+                      This note unlocks automatically at {unlockTimeLabel}.
+                    </Text>
+                  </View>
+                );
+              }
+
+              return (
+                <Pressable
+                  key={slot}
+                  disabled={!msg}
+                  onPress={() => {
+                    if (!msg) return;
+                    router.push({ pathname: '/message/[id]', params: { id: msg.id } });
+                  }}
+                  style={({ pressed }) => [
+                    styles.slotCard,
+                    CARD_SHADOW,
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View style={styles.slotTop}>
+                    <View style={[styles.slotBadge, msg?.source === 'live' && styles.liveBadge]}>
+                      <Text
+                        style={[
+                          styles.slotBadgeText,
+                          msg?.source === 'live' && styles.liveBadgeText,
+                        ]}
+                      >
+                        {msg?.badgeLabel ?? SLOT_LABELS[slot]}
+                      </Text>
+                    </View>
+                    <Text style={styles.slotArrow}>Open →</Text>
+                  </View>
+
+                  <Text style={styles.slotTitle} numberOfLines={2}>
+                    {msg?.title ?? 'Unfolding note...'}
+                  </Text>
+                  <Text style={styles.slotPreview} numberOfLines={2}>
+                    {msg?.body ?? 'Preparing something gentle for this moment.'}
+                  </Text>
+                  {msg?.photoBase64 ? (
+                    <Text style={styles.audioTag}>📷 Includes a photo</Text>
+                  ) : null}
+                  {msg?.voiceUri || msg?.audioKey ? (
+                    <Text style={styles.audioTag}>♪ Includes a voice note</Text>
+                  ) : null}
+                </Pressable>
+              );
+            });
+          })()}
         </View>
+
+        <Pressable
+          onPress={() => {
+            router.push('/past-notes');
+          }}
+          style={({ pressed }) => [
+            styles.archiveCard,
+            CARD_SHADOW,
+            pressed && styles.cardPressed,
+          ]}
+        >
+          <View style={styles.archiveTextWrap}>
+            <Text style={styles.archiveTitle}>Past Notes · Keepsake Archive</Text>
+            <Text style={styles.archiveSub}>
+              {pastCount > 0
+                ? `${pastCount} previous note${pastCount === 1 ? '' : 's'} saved offline`
+                : 'Browse missed days, photos & voice notes offline'}
+            </Text>
+          </View>
+          <Text style={styles.slotArrow}>Open →</Text>
+        </Pressable>
 
         <View style={[styles.nudgeCard, CARD_SHADOW]}>
           <Text style={styles.nudgeTitle}>Miss me for a second?</Text>
@@ -398,6 +558,31 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  archiveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: COLORS.blush,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  archiveTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  archiveTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  archiveSub: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
   nudgeCard: {
     backgroundColor: COLORS.surface,
     borderRadius: 20,
@@ -446,5 +631,53 @@ const styles = StyleSheet.create({
     color: COLORS.sage,
     fontWeight: '600',
     marginTop: 2,
+  },
+  setupCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 16,
+    gap: 8,
+  },
+  setupTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  setupSub: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 19,
+  },
+  setupActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  setupPrimaryBtn: {
+    backgroundColor: COLORS.roseDark,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  setupPrimaryBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.surface,
+  },
+  setupGhostBtn: {
+    backgroundColor: COLORS.blush,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  setupGhostBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.roseDark,
   },
 });

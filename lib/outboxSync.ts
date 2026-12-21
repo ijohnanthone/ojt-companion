@@ -19,9 +19,11 @@ import {
   rtdbSetWithTimeout,
 } from './firebase';
 import { processAndStoreJournalPhoto, readJournalPhotoBase64 } from './journalMedia';
-import { getEffectiveTodayKey, SlotType } from './messageEngine';
+import { formatLocalDateKey, SlotType } from './messageEngine';
+import { syncRollingNotifications } from './notificationScheduler';
 import { notifyPartnerPush } from './pushNotify';
 import {
+  getExistingVoiceNoteUri,
   readVoiceNoteBase64,
   saveBase64VoiceToLocal,
   storeRecordedVoiceNote,
@@ -498,6 +500,11 @@ function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): vo
     const hasVoice = Boolean(parsed.voiceBase64);
     const dateKey = typeof parsed.dateKey === 'string' ? parsed.dateKey : '';
     const slot = typeof parsed.slot === 'string' ? parsed.slot : '';
+    // Keep advance-scheduled future notes a surprise until their local alarm fires
+    const todayKey = formatLocalDateKey(new Date());
+    if (dateKey && dateKey > todayKey) {
+      return;
+    }
     const route =
       dateKey && slot
         ? `/message/${encodeURIComponent(`live:${dateKey}:${slot}`)}`
@@ -615,8 +622,9 @@ async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
  * Pulls latest remote snapshots (live notes + canvas) into SQLite cache so the
  * app remains populated even when signal drops again.
  */
-export async function pullRemoteSnapshots(): Promise<void> {
-  if (!isFirebaseConfigured()) return;
+export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> {
+  if (!isFirebaseConfigured()) return { notesUpdated: false };
+  let notesUpdated = false;
 
   try {
     const liveNotes = await rtdbGetWithTimeout<
@@ -639,6 +647,7 @@ export async function pullRemoteSnapshots(): Promise<void> {
               audioKey: note.audioKey ?? null,
               updatedAt: note.updatedAt ?? Date.now(),
             });
+            notesUpdated = true;
           }
         }
       }
@@ -647,9 +656,8 @@ export async function pullRemoteSnapshots(): Promise<void> {
     // Non-fatal on weak signal
   }
 
-  // Pull scheduled date+slot notes (room/${ROOM_ID}/scheduled/{YYYY-MM-DD}_{slot})
+  // Pull scheduled date+slot notes including missed past days for Keepsake Archive
   try {
-    const todayKey = await getEffectiveTodayKey();
     const scheduled = await rtdbGetWithTimeout<
       Record<
         string,
@@ -683,14 +691,14 @@ export async function pullRemoteSnapshots(): Promise<void> {
             : sepIdx > 0
               ? compoundKey.slice(sepIdx + 1)
               : '';
-        if (!dateKey || !slot || dateKey < todayKey) continue;
+        if (!dateKey || !slot) continue;
         let localVoiceUri: string | null = null;
         if (typeof note.voiceBase64 === 'string' && note.voiceBase64.length > 0) {
           try {
-            localVoiceUri = saveBase64VoiceToLocal(
-              note.voiceBase64,
-              `sched_${dateKey}_${slot}`
-            );
+            const voiceId = `sched_${dateKey}_${slot}`;
+            localVoiceUri =
+              getExistingVoiceNoteUri(voiceId) ??
+              saveBase64VoiceToLocal(note.voiceBase64, voiceId);
           } catch {
             localVoiceUri = null;
           }
@@ -705,6 +713,7 @@ export async function pullRemoteSnapshots(): Promise<void> {
           voiceUri: localVoiceUri,
           updatedAt: note.updatedAt ?? Date.now(),
         });
+        notesUpdated = true;
       }
     }
   } catch {
@@ -736,6 +745,8 @@ export async function pullRemoteSnapshots(): Promise<void> {
   } catch {
     // Non-fatal on weak signal
   }
+
+  return { notesUpdated };
 }
 
 async function runFlushInternal(): Promise<OutboxFlushResult> {
@@ -786,7 +797,10 @@ async function runFlushInternal(): Promise<OutboxFlushResult> {
       }
     }
 
-    await pullRemoteSnapshots();
+    const snap = await pullRemoteSnapshots();
+    if (snap.notesUpdated) {
+      void syncRollingNotifications().catch(() => {});
+    }
 
     const remaining = await getPendingOutboxCounts();
     emitSyncState({

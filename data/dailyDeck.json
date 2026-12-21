@@ -2,73 +2,1441 @@
   {
     "id": "day-m-001",
     "slot": "morning",
-    "title": "Good morning, brave heart",
-    "body": "Eat a real breakfast before you head out—even just toast or a warm drink counts. You don't have to carry the whole community today; just show up with your gentle heart.",
-    "audioKey": "morning_warm_01",
-    "tag": "breakfast"
-  },
-  {
-    "id": "day-l-001",
-    "slot": "lunch",
-    "title": "Pause and breathe at noon",
-    "body": "Close the intake folder for 20 minutes. Drink a full glass of water, eat something warm, and drop your shoulders away from your ears. I'm cheering for you from right here.",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Wag magpapalipas ha kahit di mo man ako kausap. Pag na-miss mo ko, well just look at my photo HAHAHA",
     "audioKey": null,
-    "tag": "lunch"
-  },
-  {
-    "id": "day-n-001",
-    "slot": "night",
-    "title": "You made it through today",
-    "body": "Tell me one tiny thing that happened today—good, weird, or tiring. Wash your face, eat dinner if you haven't yet, and let today stay outside your bedroom door.",
-    "audioKey": null,
-    "tag": "dinner"
+    "tag": "morning"
   },
   {
     "id": "day-m-002",
     "slot": "morning",
-    "title": "Small steps still count",
-    "body": "Pack your tumbler and an extra snack before leaving. If today feels slow or messy with paperwork, remember why people trust you: you listen with real kindness.",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy ko! Gising na po, kain muna ng breakfast bago mag-duty ha. Ingat ka dyan today, I love you!",
     "audioKey": null,
-    "tag": "breakfast"
-  },
-  {
-    "id": "day-l-002",
-    "slot": "lunch",
-    "title": "Eat before you help anyone else",
-    "body": "Social work rule number one today: you can't pour from an empty lunchbox. Take five slow breaths, text me a heart when signal pops up, or save a note for later.",
-    "audioKey": null,
-    "tag": "lunch"
-  },
-  {
-    "id": "day-n-002",
-    "slot": "night",
-    "title": "Set the heavy stories down",
-    "body": "Whatever stories you heard today, you honored them just by listening. You're allowed to rest now. Dinner first, cozy clothes second, and I'll be waiting in the inbox.",
-    "audioKey": "night_rest_01",
-    "tag": "dinner"
+    "tag": "morning"
   },
   {
     "id": "day-m-003",
     "slot": "morning",
-    "title": "Lucky charm in your pocket",
-    "body": "Sending you good luck for every client meeting, home visit, and signature today. Have breakfast, lace up, and remember someone loves you more than you know.",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po Mommy! Kahit walang signal o di tayo makapag-usap, tandaan mo ako pa rin unang nag-gugood morning sayo araw-araw HAHAHA",
     "audioKey": null,
-    "tag": "breakfast"
+    "tag": "morning"
   },
   {
-    "id": "day-l-003",
+    "id": "day-m-004",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Rise and shine Mommy! Bawal umalis nang walang laman ang tiyan ha. Fighting sa OJT today, proud ako sayo!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-005",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Wag masyado magpaka-stress today po ha, hinga-hinga din. Miss na kita agad.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-006",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Pag tinatamad ka bumangon, isipin mo na lang bawas na naman ng isang araw bago tayo makapag-usap ulit nang malaya.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-007",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po! Uminom ka muna ng tubig pagkagising Mommy ha, tapos breakfast agad. I love you so much!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-008",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Kahit offline ka today at di tayo maka-chat, naka-online pa rin yung pagka-miss ko sayo HAHAHA. Ingat sa duty!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-009",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Ngumiti ka muna bago lumabas ha, ang ganda mo pa naman pag good mood. Have a great day po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-010",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Uy good morning Mommy! Wag magpapagutom today ha, lagot ka sakin pag nalaman kong nag-skip ka ng breakfast.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-011",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy ko! Kaya mo yan today, ikaw pa ba? Baon mo lagi yung I love you ko ha.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-012",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po Mommy! Kung maaga pa masyado, 5 minutes pa... joke lang bangon na po baka ma-late ka HAHAHA",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-013",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Sana magaan lang gawain mo sa OJT today. Pag na-miss mo ko dyan, tingnan mo lang photo ko.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-014",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning po! Reminder lang na super proud ako sayo Mommy. Galingan mo today pero wag kalimutan alagaan sarili ha.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-015",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Kahit di tayo magkausap ngayon, ikaw pa rin unang iniisip ko paggising. Kain ka ng maayos today!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-016",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Wag kalimutan magdala ng tubig at panyo ha. Ingat papunta sa OJT, I miss you po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-017",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy ko! New day, one step closer sa pagtapos ng OJT mo para makapag-call na tayo ulit. Wag magpapalipas ha, love you!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-018",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Uy Mommy good morning! Pag inaantok ka pa dyan, tingnan mo na lang photo ko para magising ka HAHAHA",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-019",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po! Sana masarap breakfast mo today Mommy. Kaya ko ginawa tong app na to para kahit walang comms, ramdam mo pa ring nandito ako.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-020",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Bawal sumimangot sa umaga ha. Good vibes lang today, tapos kwento mo sakin lahat pag nakapag-usap na tayo.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-021",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Kahit LDR tayo at madalang man makapag-usap ngayon, kakayanin natin to. Always cheering for you, love you po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-022",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning po Mommy! Check mo gamit mo bago umalis ha, baka may makalimutan ka. Ingat ka lagi!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-023",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Miss ko na yung boses mo sa call. For now, message ko muna dito pampagising sayo. Kain ka na po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-024",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy ko! Magpakabusog ka bago mag-duty ha, kailangan mo ng energy. I love you!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-025",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Di man ako makatawag o maka-chat ngayon, siguradong-sigurado akong mahal na mahal kita today. Ingat po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-026",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Pag nag-alarm na phone mo, bangon agad ha—bawal ma-late sa OJT. Kain muna po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-027",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy ko! Kahit di mo ko ma-text ngayon, isipin mo na lang nasa tabi mo yung good vibes ko buong araw HAHAHA",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-028",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po! Wag kalimutan mag-breakfast Mommy ha, bawal pumasok ng gutom. I love you so much!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-029",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Uy Mommy, gising na po! Sana maging smooth lang lahat sa OJT mo today. Miss na kita sobra!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-030",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Alam kong nakakapanibago na di tayo makapag-chat tulad ng dati, pero nandito lang ako lagi naghihintay sayo.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-031",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning po Mommy! Smile ka muna sa salamin bago umalis ha, para good mood ka hanggang mamaya. Ingat!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-032",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy ko! Kung nakakatamad gumalaw ngayong umaga, isipin mo na lang proud na proud ako sayo. Bangon na po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-033",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy! Wag magpapalipas ng almusal ha, kailangan mo ng lakas sa duty. Pag na-miss mo ko, tingin lang sa photo ko HAHAHA",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-034",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po Mommy! Isa na namang umaga na mahal na mahal kita kahit malayo tayo. Keep safe today!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-035",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Uy good morning Mommy! Magbaon ka ng tubig at pasensya sa OJT today HAHAHA. Kaya mo yan, I love you!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-036",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy ko! Sana masarap tulog mo kagabi. Ready na ulit mag-shine today, wag kakalimutan kumain ha!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-037",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Di man ako makapag-good morning call sayo ngayon, itong app na muna yung taga-gising mo po. Ingat!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-038",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning po! Wag masyadong magmadali sa pag-alis Mommy, doble check ng gamit at kumain muna kahit konti. Love you!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-039",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Kahit mahina o walang signal dyan, malakas pa rin yung support ko sayo mula dito. Fighting!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-040",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning Mommy ko! Miss ko na yung morning updates mo sakin. For now, ingat ka palagi dyan, kwentuhan mo ko pag pwede na!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-041",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning po Mommy! Pag nakaramdam ka ng lungkot dyan, buksan mo lang tong app na to ha. Lagi kitang iniisip.",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-042",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Uy Mommy morning! Bawal mag-coffee lang nang walang kinakain ha, mag-breakfast ka po ng maayos!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-043",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy! Bawas na naman ng isang araw sa OJT mo. Kayang-kaya natin tong walang comms, tiwala lang. I love you!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-044",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Morning po Mommy! Sana mabait lahat ng makakasama mo sa OJT today. Ingat ka lagi sa biyahe!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-m-045",
+    "slot": "morning",
+    "title": "Good morning, Mommy",
+    "body": "Good morning Mommy ko! Kahit di pa tayo nagkikita sa personal, ikaw pa rin pinaka-favorite kong tao araw-araw. Kain na po!",
+    "audioKey": null,
+    "tag": "morning"
+  },
+  {
+    "id": "day-l-001",
     "slot": "lunch",
-    "title": "Midday check-in",
-    "body": "How's your energy from 1 to 10? Sit in the shade, chew slowly, and drink water. Half the day is already done, and you're doing better than you think.",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy wag magpapalipas ng lunch ha! Mommy kumain ka na?",
     "audioKey": null,
     "tag": "lunch"
   },
   {
+    "id": "day-l-002",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch time na Mommy! Bitawan muna yang ginagawa mo kahit saglit lang, kain ka muna po.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-003",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Hoy Mommy kumain ka na ba? Wag puro trabaho dyan, bawal magutom ha!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-004",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy, lunch break na po! Kain ka ng madami para may lakas ka hanggang hapon. Miss na kita!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-005",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Uy Mommy, wag mag-skip ng lunch ha. Kahit malayo ako at di kita nakikita ngayon, ramdam ko pag di ka kumakain HAHAHA",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-006",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch time na po Mommy! Sana masarap ulam mo today, tapos uminom ka ng maraming tubig ha.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-007",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy kumain ka na? Pag hindi pa, tumayo ka na dyan at mag-lunch po. Alagaan mo sarili mo for me.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-008",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Halfway na sa araw mo Mommy! Reward mo sarili mo ng masarap na lunch. Wag magpapalipas ha, love you!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-009",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Reminder lang po: bawal malipasan ng gutom si Mommy! Kain na po kahit busy ka dyan.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-010",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy! Stop muna sa OJT tasks, lunch muna—kahit LDR tayo at walang signal, sabay pa rin tayo sa oras ng kain.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-011",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Kumain ka na po ba Mommy? Wag puro snacks o kape lang ha, kanin at ulam dapat!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-012",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch check-in Mommy! Nakakain ka na ba? Take a breather muna, deserve mo magpahinga saglit.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-013",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy wag mo kalimutan mag-lunch ha. Pag pumayat ka dyan, babawi ako ng libreng kain sayo pag nagkita na tayo sa personal balang araw HAHAHA",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-014",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Good afternoon Mommy! Kumain ka na po? Miss ko na yung tinatanong kita sa chat kung anong ulam mo.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-015",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Uy Mommy, kain time na! Wag magpapagutom ha, di pwede magkasakit ang Mommy ko dyan.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-016",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy lunch na po! Eat well ha, tapos wag magmadali kumain. I miss you so much!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-017",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Quick check lang Mommy: nakainom ka na ba ng tubig at nakakain na ng lunch? Dapat yes pareho ha!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-018",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy, kahit tambak ang gagawin, unahin mo muna kumain ng lunch po. Health first palagi!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-019",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Kumain ka na Mommy ko? Kung hindi pa, eto na yung sign mo para mag-lunch na. I love you!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-020",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Afternoon Mommy! Sana nakakain ka na sa tamang oras. Pag na-miss mo ko habang kumakain, well just look at my photo HAHAHA",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-021",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy bawal magpalipas ng tanghalian ha! Kumain ka ng maayos dyan, okay? Miss na miss na kita.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-022",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch break check! Kumusta tiyan mo Mommy, may laman na ba? Kain ka na po!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-023",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Hoy Mommy, kumain ka na po ba? Wag pasaway ha, alam mong nag-aalala ako lalo na pag di kita ma-contact.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-024",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Midday reminder Mommy: kain ng lunch, inom ng tubig, hinga ng malalim. You're doing great today!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-025",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy lunch na! Kain ka ng marami ha, kailangan mo ng energy for the rest of the shift. Love you po!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-026",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy, tanghali na po! Kumain ka na ba? Wag mong tiisin yung gutom mo dyan ha!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-027",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch time check Mommy! Itigil muna yang ginagawa mo, kain muna ng totoong pagkain po. Love you!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-028",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Uy Mommy kumain ka na? Wag mo ko pag-alalahin kahit di tayo magkausap ngayon ha, mag-lunch ka on time!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-029",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy ko, bawal magpalipas ng tanghalian! Kumain ka ng marami para di ka manghina sa hapon.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-030",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Good afternoon po Mommy! Nakapag-lunch ka na ba? Uminom ka rin ng tubig ha, wag puro work!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-031",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Hoy Mommy! Lunch break na, wag kang mag-overtime habang gutom ha. Kain na po, I miss you!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-032",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy, kumain ka na po ba? Sana masarap yung lunch mo today. Pahinga ka rin kahit 10 minutes after kumain.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-033",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch reminder lang galing sa boyfriend mo: kain ng maayos, wag magtipid sa pagkain, at wag magpapalipas ha!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-034",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy! Gutom ka na ba? Kahit busy ka sa OJT, unahin mo muna kumain po. I love you so much!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-035",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Afternoon check-in Mommy! Kumain ka na po? Pag tinatamad ka kumain, isipin mo na lang pinapagalitan na kita ngayon HAHAHA",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-036",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy ko, lunch time na! Di man kita matanong sa chat kung anong ulam mo today, sana busog ka dyan.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-037",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Uy Mommy, kain na ng lunch ha! Bawal malipasan, lalo na't malayo ako at di kita ma-check sa chat.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-038",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Lunch break na po Mommy! Take a deep breath, eat well, and recharge ka muna para sa afternoon shift.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-039",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy kumain ka na ba? Wag puro tubig o biscuit lang ha, dapat may kanin ka para may energy!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-040",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Halfway through the day Mommy! Kain ka muna ng lunch po. Pag na-miss mo ko, silip ka lang sa photo ko HAHAHA",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-041",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy wag magpapalipas ng lunch ha! Alagaan mo sarili mo dyan—mahal na mahal kita, ingat ka lagi!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-042",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Good afternoon Mommy ko! Kumain ka na po ba? Miss ko na yung mga random updates mo tuwing lunch time.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-043",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Uy Mommy, reminder lang na bawal magutom sa OJT ha! Kain ka na po ngayon kung di ka pa nakakakain.",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-044",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Mommy, lunch check! Nabusog ka naman ba? Magpahinga saglit bago bumalik sa tasks mo ha. Love you po!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-l-045",
+    "slot": "lunch",
+    "title": "Lunch check-in, Mommy",
+    "body": "Kumain ka na po ba Mommy? Kahit offline tayo, lagi pa rin kitang pinapaalalahanan na wag magpapalipas. I miss you!",
+    "audioKey": null,
+    "tag": "lunch"
+  },
+  {
+    "id": "day-e-001",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day Mommy? Okay ka lang ba? I miss you po, and I love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-002",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na naman ang isang araw ng OJT Mommy! Kamusta ka today? Pahinga ka na pag-uwi galing duty ha, proud ako sayo.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-003",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy, okay ka lang ba today? Nakakapagod ba? Virtual hug muna galing sakin. I love you po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-004",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "End of shift na Mommy! Ingat ka pauwi galing OJT ha. I-save mo lahat ng kwento mo para sakin pag nakapag-usap na tayo ulit.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-005",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How was your day Mommy ko? Sana naging mabait sayo ang araw na to. Miss na miss na kita!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-006",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Uy Mommy, survived another day! Pahinga ka muna pagdating mo sa tinutuluyan mo, wag na masyado mag-stress. I love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-007",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy okay ka lang po ba dyan? Alam kong nakakapagod, pero ang galing mo talaga. Super proud ako sayo!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-008",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na duty Mommy! Ingat sa daan pauwi ha. Pagdating mo, mag-relax ka muna. I miss you po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-009",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day po Mommy? Kahit di tayo makapag-usap ngayon, gusto ko lang malaman mo na nandito lang ako palagi naghihintay sayo.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-010",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Good job today Mommy! Isa na namang araw ang natapos mo. I love you so much, ingat palagi!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-011",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy! Kamusta araw mo? Sana di ka masyado napagod today. Miss ko na yung mahabang kwentuhan natin tuwing hapon.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-012",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Shift done Mommy! Bawas na naman ng isang araw sa countdown natin. Ingat ka po, love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-013",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Okay ka lang ba Mommy? Kung medyo mabigat ang araw mo today, okay lang mapagod ha. Kahit malayo ako, kakampi mo ko lagi.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-014",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy ko, tapos na ang duty! Magpalit ka na ng komportableng damit at magpahinga. I miss you po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-015",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day Mommy? Naka-smile ka naman ba today? Pag hindi, tingnan mo na lang photo ko para matawa ka HAHAHA",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-016",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Proud na proud ako sayo today Mommy! Ang sipag mo dyan. Ingat ka lagi, and I love you so much!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-017",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy, kamusta po ang hapon? Sana maayos lahat sa OJT. Kumain ka na rin ng dinner mamaya ha!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-018",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na ang duty hours Mommy! Iwan mo na yung stress sa OJT, oras na para magpahinga. Miss na kita!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-019",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Hey Mommy, okay ka lang ba today? Kahit di pa tayo nagkikita sa personal at malayo tayo, lagi ka pa ring nasa isip ko. Ingat po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-020",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "You made it through today Mommy! Deserve mo mag-rest mamaya. I miss you po, and I love you always!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-021",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy, safe trip pauwi galing OJT ha! Wag magpapagabi sa daan. Can't wait na makausap at maka-call ka ulit!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-022",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day po? Kahit tahimik phone mo dyan dahil walang signal, lagi kang nasa isip ko buong araw Mommy. Love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-023",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Good work today Mommy ko! Sending a big virtual hug sayo. Pahinga na soon ha!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-024",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy okay ka lang po ba? Wag kalimutan mag-dinner mamaya ha, bawal matulog ng gutom. I miss you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-025",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Another day closer sa pagtapos ng OJT mo para makapag-usap na tayo ulit nang walang putol-putol Mommy! Pahinga ka na, I love you so much po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-026",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na shift mo Mommy! How's your day po? Sana okay ka lang today, pahinga ka na soon ha!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-027",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy, okay ka lang po ba dyan? Kung nakakapagod man today, ang galing mo pa rin kasi kinaya mo. I love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-028",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "End of the day na Mommy ko! Ingat ka pauwi galing OJT ha. Miss na miss na kita po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-029",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day Mommy? Kahit di mo ma-kwento sakin ngayon, isulat mo or tandaan mo lahat para kwento mo sakin pag nagkausap na tayo!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-030",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Uy Mommy, survive na naman ang isang araw! Mag-relax ka na pagdating mo ha, deserve mo yan. Love you po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-031",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy okay ka lang ba today? Wag mo masyado dibdibin kung may stress sa OJT ha. Nandito lang ako lagi for you.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-032",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na ang duty Mommy! Sana naging magaan lang yung hapon mo. I miss you po, and I love you so much!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-033",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Good job today Mommy ko! Alam kong di madali yung OJT lalo na pag walang kausap, pero sobrang proud ako sayo.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-034",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy! Kamusta araw mo po? Pahinga ka muna pag-uwi, wag kalimutan mag-dinner mamaya ha.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-035",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How was your day Mommy? Pag pagod na pagod ka na, tingnan mo lang photo ko para gumaan kahit konti mood mo HAHAHA",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-036",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Shift over Mommy! Isa na namang check mark sa OJT days mo. Ingat ka pauwi, love you so much!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-037",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Hey Mommy, okay ka lang po ba? Miss ko na yung marinig yung boses mo sa call pagkatapos ng nakakapagod na araw.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-038",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Tapos na ang araw ng duty Mommy! Hinga ka ng malalim, tapos na yung trabaho today. Time to rest na po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-039",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy ko, how's your day? Kahit malayo tayo at offline ka, ikaw pa rin hinahanap ng puso ko buong araw. I love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-040",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Proud ako sayo today Mommy! Bawat araw na natatapos mo, mas lumalapit tayo sa araw na makakapag-usap ulit tayo nang tuloy-tuloy.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-041",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Uy Mommy, okay ka lang ba? Ingat ka lagi pag-uwi galing duty ha, wag magpapagabi. I miss you po!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-042",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "End of day check-in Mommy! Sana naka-smile ka pa rin kahit pagod. Sending virtual hugs sayo!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-043",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Mommy, tapos na ang shift! Mag-freshen up ka na pagdating mo at kumain ng masarap na dinner mamaya ha. Love you!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-044",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "How's your day po Mommy? Kahit walang signal, tandaan mo na may isang taong sobrang nagmamahal at naghihintay sayo dito.",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-e-045",
+    "slot": "end_of_day",
+    "title": "End of day, Mommy",
+    "body": "Good work today Mommy ko! Pahinga ka na po, bawi ng lakas para bukas. I miss you po, and I love you always!",
+    "audioKey": null,
+    "tag": "end_of_day"
+  },
+  {
+    "id": "day-n-001",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "How about meds po, nakainom ka na? Dapat before or after dinner nakainom ka na po ng meds ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-002",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Nakapag-dinner at nakainom ka na po ba ng meds? Wag kakalimutan ha bago matulog. I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
     "id": "day-n-003",
     "slot": "night",
-    "title": "How was your day, love?",
-    "body": "You survived another full shift of showing up for others. Now it's your turn to be taken care of. Have a proper dinner and leave me a little note or doodle tonight.",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, check-in lang bago ka matulog: nakainom ka na po ba ng meds mo? Dapat hindi nakakalimutan yan ha!",
     "audioKey": null,
-    "tag": "dinner"
+    "tag": "night"
+  },
+  {
+    "id": "day-n-004",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Night na Mommy ko! Kain muna ng dinner tapos inom ng meds agad po ha. Pahinga ka na ng maaga, miss na kita.",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-005",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Uy Mommy, wag matutulog nang di pa umiinom ng meds ha! Before or after dinner, siguraduhin mo po. Love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-006",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night po Mommy! Nakainom ka na ba ng meds mo? Pag hindi pa, inom na agad tapos higa na. Sweet dreams!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-007",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, tapos ka na mag-dinner? How about your meds po, nakainom ka na? Alagaan mo sarili mo dyan para sakin.",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-008",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Pahinga time na Mommy! Wag na magpuyat ha, at wag na wag kakalimutan ang meds mo tonight. I love you so much!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-009",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Reminder ng strict mong boyfriend kahit malayo: dinner first, then meds, tapos tulog na ng maaga HAHAHA",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-010",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy ko, nakainom ka na po ba ng meds mo? Double check mo muna bago ka pumikit ha. Miss na miss na kita!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-011",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Night check-in po! Sana busog ka sa dinner at nainom mo na meds mo Mommy. Sleep well, love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-012",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, before or after dinner dapat nainom mo na po meds mo ha. Lagot ka sakin pag nag-skip ka! Good night po!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-013",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Time to rest na Mommy! Bago ka mag-charge ng phone at matulog, nainom mo na ba meds mo? Inom na po if hindi pa!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-014",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy ko! Proud ako sayo today. Wag kalimutan ang meds mo ha, tapos tulog ng mahimbing. I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-015",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Uy Mommy, wag magpupuyat dyan ha! Nakapag-dinner at nakainom ka na po ba ng meds? Good night, miss na kita!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-016",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, last reminder for tonight: meds mo po ha! Before or after dinner, wag kakalimutan. Sweet dreams, love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-017",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night po Mommy! Kahit malayo ako at di pa tayo nagkikita sa personal, isipin mo na lang yakap kita in spirit. Pero inom muna ng meds ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-018",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, nakainom ka na po ba ng meds tonight? Importante yan ha para laging malakas katawan mo sa OJT. Sleep tight!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-019",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Rest well tonight Mommy! Check mo muna: kumain na? Check. Uminom ng meds? Dapat check din po! I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-020",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy ko! Sana masarap tulog mo tonight. Wag kalimutan yung meds mo before or after dinner ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-021",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, tulog na ng maaga para may energy bukas. And yes, kahit offline ka tatanungin pa rin kita—nakainom ka na po ba ng meds? HAHAHA",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-022",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night po! Kahit di tayo makapag-usap ngayon, lagi akong nagpe-pray na safe ka dyan Mommy. Inom ng meds ha, I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-023",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy! Bago ka mag-sleep, sure ka bang nakainom ka na ng meds mo? Pag hindi pa, bangon saglit at uminom po!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-024",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Tapos na ang araw Mommy. Kumain ng maayos, uminom ng meds, at matulog ng mahimbing. Miss na kita sobra, good night!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-025",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy ko! Wag kakalimutan ang meds mo tonight ha. Bukas ulit, isa na namang araw closer para makapag-call na tayo ulit. I love you po!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-026",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Quick check: tapos ka na mag-dinner at nakainom ka na po ba ng meds mo? Wag kakalimutan ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-027",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy ko, before or after dinner dapat nakainom ka na po ng meds ha! Alagaan mo sarili mo dyan, I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-028",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Uy Mommy, gabi na po! How about meds po, nakainom ka na? Pag hindi pa, inom na agad bago humiga!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-029",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Night na Mommy! Wag magpapagutom sa dinner ha, tapos inumin mo agad yung meds mo. Sleep well po!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-030",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, reminder bago matulog: nakainom ka na po ba ng meds? Importante yan ha, lagot ka sakin pag nakalimutan mo HAHAHA",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-031",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night po Mommy! Sana busog ka at nainom mo na meds mo tonight. Pahinga na ng maaga, miss na kita!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-032",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy ko, wag na magpuyat ha! Check mo muna kung nakainom ka na ng meds mo before or after dinner. I love you so much!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-033",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Time to sleep soon Mommy! How about your meds po, done na ba? Wag mo i-skip yan ha para malakas ka palagi.",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-034",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Kahit di tayo makapag-good night call ngayon, pinapaalala ko pa rin sayo: dinner, meds, tapos tulog na po!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-035",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Uy Mommy, nakainom ka na po ba ng meds mo tonight? Double check ha bago ka matulog. Sweet dreams, love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-036",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Night check-in Mommy ko! Sana okay dinner mo at nainom mo na po meds mo. Pahinga ka na ng maayos ha.",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-037",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, wag hihiga hangga't di pa nakakainom ng meds ha! Before or after dinner po, tandaan mo yan. I miss you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-038",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night po Mommy! Pagod ka man today, deserve mo ng mahimbing na tulog—basta nakainom ka na ng meds mo ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-039",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy ko, tapos ka na mag-dinner? Wag kalimutan ang meds mo po ha. Lagi kitang pinagpe-pray gabi-gabi. I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-040",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Sleepy time na Mommy! Last check mula sa malayong boyfriend mo: nakainom ka na po ba ng meds? Good night, love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-041",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Bawal mag-skip ng dinner at bawal mag-skip ng meds ha. Alagaan mo sarili mo para sakin po.",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-042",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Uy Mommy, pahinga ka na ng maaga tonight! Sure ka na bang nainom mo na meds mo? Inom na if hindi pa ha!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-043",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Night na po Mommy ko! Miss ko na yung late night talks natin. For now, inom ng meds at tulog ng mahimbing ha. I love you!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-044",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Mommy, bago ka pumikit tonight, siguraduhin mong nakainom ka na po ng meds mo before or after dinner ha. Sweet dreams!",
+    "audioKey": null,
+    "tag": "night"
+  },
+  {
+    "id": "day-n-045",
+    "slot": "night",
+    "title": "Night check-in, Mommy",
+    "body": "Good night Mommy! Proud na proud ako sayo today. Wag kalimutan ang meds mo, tulog na po, I miss you and I love you so much!",
+    "audioKey": null,
+    "tag": "night"
   }
 ]

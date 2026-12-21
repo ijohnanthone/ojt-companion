@@ -101,6 +101,10 @@ export const OJT_START_DATE = '2027-01-07';
 export const OJT_END_DATE = '2027-04-07';
 export const DEV_DATE_OVERRIDE_KEY = 'dev_date_override';
 
+export function isDailyMessagesActive(dateKey: string): boolean {
+  return dateKey >= OJT_START_DATE;
+}
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -218,11 +222,11 @@ export async function resolveDailyMessage(
     };
   }
 
-  // 3) Locked card for (dateKey, slot)
+  // 3) Locked card for (dateKey, slot) — self-heal if a prior lock mismatched slot
   const existingLock = await getDailyLock(dateKey, slot);
   if (existingLock) {
     const lockedCard = dailyDeck.find((c) => c.id === existingLock.card_id);
-    if (lockedCard) {
+    if (lockedCard && lockedCard.slot === slot) {
       return {
         id: lockedCard.id,
         dateKey,
@@ -236,15 +240,23 @@ export async function resolveDailyMessage(
     }
   }
 
-  // 4) Draw next unused card for this slot and lock it in SQLite
+  // 4) Draw next unused card for this slot and lock it in SQLite (dynamic pool.length, no back-to-back repeat across cycles)
   const slotCards = dailyDeck.filter((c) => c.slot === slot);
   const pool = slotCards.length > 0 ? slotCards : dailyDeck;
   const usedIds = new Set(await getUsedCardIds(`daily_${slot}`));
-  let chosen = pool.find((c) => !usedIds.has(c.id));
+  const unused = pool.filter((c) => !usedIds.has(c.id));
+  let chosen: DailyDeckCard;
 
-  if (!chosen) {
-    // Graceful cycle once the sample deck is exhausted
-    chosen = pool[deterministicHash(`${dateKey}:${slot}`) % pool.length];
+  if (unused.length > 0) {
+    chosen = unused[deterministicHash(`${dateKey}:${slot}`) % unused.length];
+  } else {
+    const prevLock = await getDailyLock(addDaysToDateKey(dateKey, -1), slot);
+    await clearUsedCards(`daily_${slot}`);
+    const candidates =
+      pool.length > 1 && prevLock
+        ? pool.filter((c) => c.id !== prevLock.card_id)
+        : pool;
+    chosen = candidates[deterministicHash(`${dateKey}:${slot}`) % candidates.length];
   }
 
   await saveDailyLock(dateKey, slot, chosen.id, 'deck');
@@ -262,7 +274,36 @@ export async function resolveDailyMessage(
   };
 }
 
-export async function getDayMessages(dateKey: string): Promise<Record<SlotType, ResolvedMessage>> {
+export async function getDayMessages(
+  dateKey: string
+): Promise<Record<SlotType, ResolvedMessage | null>> {
+  if (!isDailyMessagesActive(dateKey)) {
+    const resolvePreStart = async (slot: SlotType): Promise<ResolvedMessage | null> => {
+      const live = await getCachedLiveNote(dateKey, slot);
+      if (!live) return null;
+      return {
+        id: `live:${dateKey}:${slot}`,
+        dateKey,
+        slot,
+        source: 'live',
+        title: live.title,
+        body: live.body,
+        audioKey: live.audio_key,
+        photoBase64: live.photo_base64 ?? null,
+        voiceUri: live.voice_uri ?? null,
+        badgeLabel: 'Live Note',
+      };
+    };
+
+    const [morning, lunch, end_of_day, night] = await Promise.all([
+      resolvePreStart('morning'),
+      resolvePreStart('lunch'),
+      resolvePreStart('end_of_day'),
+      resolvePreStart('night'),
+    ]);
+    return { morning, lunch, end_of_day, night };
+  }
+
   const [morning, lunch, end_of_day, night] = await Promise.all([
     resolveDailyMessage(dateKey, 'morning'),
     resolveDailyMessage(dateKey, 'lunch'),

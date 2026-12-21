@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -26,7 +27,7 @@ export type DiagnosticsModalProps = {
   onDateOverrideChanged?: () => void;
 };
 
-const QUICK_DATES = ['2027-01-07', '2027-01-28', '2027-02-14'];
+const QUICK_DATES = ['2027-01-07', '2027-01-17', '2027-02-14', '2027-04-07'];
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function DiagnosticsModal({
@@ -85,8 +86,17 @@ export function DiagnosticsModal({
     }
   }, [loadDiagnostics]);
 
+  const handleOpenAppSettings = useCallback(async () => {
+    try {
+      await Linking.openSettings();
+    } catch {
+      setStatusMessage('Could not open app settings automatically. Open Settings > Apps > OJT Companion.');
+    }
+  }, []);
+
   const handleSwitchRole = useCallback(async () => {
     await deleteSetting(USER_ROLE_KEY);
+    await syncRollingNotifications().catch(() => {});
     onClose();
     router.replace('/');
   }, [onClose]);
@@ -231,6 +241,15 @@ export function DiagnosticsModal({
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.btnPressed]}
             >
               <Text style={styles.primaryBtnText}>Send 1-Min Airplane Mode Test Alert</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                void handleOpenAppSettings();
+              }}
+              style={({ pressed }) => [styles.secondaryBtn, pressed && styles.btnPressed]}
+            >
+              <Text style={styles.secondaryBtnText}>Open Notification & Battery Settings</Text>
             </Pressable>
 
             <Pressable

@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS, HER_PIN, ME_PIN, USER_ROLE_KEY } from '../components/theme';
 import { getSetting, setSetting } from '../lib/db';
+import { syncRollingNotifications } from '../lib/notificationScheduler';
 import { registerPushTokenForRole } from '../lib/pushNotify';
 
 type RoleOption = 'her' | 'me';
@@ -63,6 +64,7 @@ export default function IndexScreen() {
     setError(null);
     try {
       await setSetting(USER_ROLE_KEY, selectedRole);
+      void syncRollingNotifications().catch(() => {});
       void registerPushTokenForRole(selectedRole);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace(selectedRole === 'her' ? '/(her)' : '/(me)');

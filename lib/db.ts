@@ -23,6 +23,17 @@ export type LiveNoteRow = {
   updated_at: number;
 };
 
+export type PastNoteSummaryRow = {
+  date_key: string;
+  slot: string;
+  title: string;
+  body: string;
+  audio_key: string | null;
+  has_photo: number;
+  voice_uri: string | null;
+  updated_at: number;
+};
+
 export type CanvasCacheRow = {
   id: string;
   strokes_json: string;
@@ -236,7 +247,10 @@ export async function saveDailyLock(
   await db.runAsync(
     `INSERT INTO daily_locks (date_key, slot, card_id, source, locked_at)
      VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(date_key, slot) DO NOTHING`,
+     ON CONFLICT(date_key, slot) DO UPDATE SET
+       card_id = excluded.card_id,
+       source = excluded.source,
+       locked_at = excluded.locked_at`,
     dateKey,
     slot,
     cardId,
@@ -254,6 +268,51 @@ export async function getCachedLiveNote(dateKey: string, slot: string): Promise<
     dateKey,
     slot
   );
+}
+
+/**
+ * Lightweight archive query that omits `photo_base64` from RAM so browsing
+ * dozens of past notes stays instantaneous offline.
+ */
+export async function listPastLiveNotes(
+  beforeDateKey: string,
+  limit = 60
+): Promise<PastNoteSummaryRow[]> {
+  const db = await getDb();
+  return await db.getAllAsync<PastNoteSummaryRow>(
+    `SELECT
+       date_key,
+       slot,
+       title,
+       body,
+       audio_key,
+       CASE WHEN photo_base64 IS NOT NULL AND length(photo_base64) > 0 THEN 1 ELSE 0 END AS has_photo,
+       voice_uri,
+       updated_at
+     FROM live_notes_cache
+     WHERE date_key < ?
+     ORDER BY
+       date_key DESC,
+       CASE slot
+         WHEN 'night' THEN 4
+         WHEN 'end_of_day' THEN 3
+         WHEN 'lunch' THEN 2
+         WHEN 'morning' THEN 1
+         ELSE 0
+       END DESC
+     LIMIT ?`,
+    beforeDateKey,
+    limit
+  );
+}
+
+export async function getPastLiveNoteCount(beforeDateKey: string): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ cnt: number }>(
+    'SELECT COUNT(*) AS cnt FROM live_notes_cache WHERE date_key < ?',
+    beforeDateKey
+  );
+  return row ? row.cnt : 0;
 }
 
 export async function upsertLiveNoteCache(note: {

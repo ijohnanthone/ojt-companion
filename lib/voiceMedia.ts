@@ -117,6 +117,19 @@ export async function readVoiceNoteBase64(voiceUri: string): Promise<string> {
 }
 
 /**
+ * Returns the local URI for an already-cached voice note so sync never
+ * redundantly rewrites existing `.m4a` files on disk.
+ */
+export function getExistingVoiceNoteUri(entryId: string): string | null {
+  try {
+    const file = new File(ensureVoiceNotesDir(), `${sanitizeId(entryId)}.m4a`);
+    return file.exists ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Decodes a Base64 `.m4a` payload to local permanent storage so VoiceNotePlayer
  * can play it 100% offline.
  */
