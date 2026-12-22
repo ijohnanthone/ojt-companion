@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS } from '../../components/theme';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
@@ -12,6 +12,7 @@ import {
   MoodCard,
   MoodCategory,
 } from '../../lib/messageEngine';
+import { flushOutbox } from '../../lib/outboxSync';
 
 const MOOD_BUTTONS: { key: MoodCategory; label: string; emoji: string }[] = [
   { key: 'miss_you', label: 'Miss you', emoji: '♡' },
@@ -24,6 +25,8 @@ export default function HerComfortScreen() {
   const [selectedMood, setSelectedMood] = useState<MoodCategory | null>(null);
   const [drawnCard, setDrawnCard] = useState<MoodCard | null>(null);
   const [holdingHand, setHoldingHand] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lubDubTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +74,22 @@ export default function HerComfortScreen() {
     };
   }, [stopHeartbeat]);
 
+  useFocusEffect(
+    useCallback(() => {
+      setRefreshToken((n) => n + 1);
+    }, [])
+  );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await flushOutbox({ reason: 'pull_to_refresh' });
+      setRefreshToken((n) => n + 1);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
   const handleDrawMood = useCallback(async (mood: MoodCategory) => {
     void Haptics.selectionAsync();
     setSelectedMood(mood);
@@ -84,7 +103,19 @@ export default function HerComfortScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              void handleRefresh();
+            }}
+            tintColor={COLORS.roseDark}
+            colors={[COLORS.roseDark]}
+          />
+        }
+      >
         <View style={styles.header}>
           <Text style={styles.title}>Comfort Shelf</Text>
           <Text style={styles.subtitle}>
@@ -126,7 +157,7 @@ export default function HerComfortScreen() {
               <Text style={styles.drawnBody}>{drawnCard.body}</Text>
               {drawnCard.audioKey ? (
                 <View style={styles.drawnAudio}>
-                  <VoiceNotePlayer audioKey={drawnCard.audioKey} compact />
+                  <VoiceNotePlayer audioKey={drawnCard.audioKey} compact refreshToken={refreshToken} />
                 </View>
               ) : null}
               <Pressable
@@ -191,7 +222,7 @@ export default function HerComfortScreen() {
               {holdingHand ? '♡ Holding your hand — Tap to stop' : 'Start Heartbeat Presence'}
             </Text>
           </Pressable>
-          <VoiceNotePlayer audioKey="hold_hand_calm_01" />
+          <VoiceNotePlayer audioKey="hold_hand_calm_01" refreshToken={refreshToken} />
         </View>
 
         <View style={styles.block}>
@@ -204,7 +235,7 @@ export default function HerComfortScreen() {
               <View key={clip.id} style={[styles.callCard, CARD_SHADOW]}>
                 <Text style={styles.callTitle}>{clip.title}</Text>
                 <Text style={styles.callSub}>{clip.subtitle}</Text>
-                <VoiceNotePlayer audioKey={clip.audioKey} compact />
+                <VoiceNotePlayer audioKey={clip.audioKey} compact refreshToken={refreshToken} />
               </View>
             ))}
           </View>

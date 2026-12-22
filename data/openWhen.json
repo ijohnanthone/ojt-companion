@@ -1,25 +1,25 @@
 [
   {
     "id": "open-01",
-    "label": "Open when you miss me",
-    "title": "Close your eyes for ten seconds",
-    "body": "I'm missing you too—probably right at this exact second. Put your hand over your chest, take three slow breaths, and tap the Heart button. Whenever signal returns, I'll feel it and smile.",
+    "label": "Open pag na-miss mo ako",
+    "title": "Pikit ka muna saglit, Mommy",
+    "body": "Miss na miss din kita—baka nga iniisip din kita ngayon mismo. Hinga ka muna nang malalim, tingnan mo lang photo ko HAHAHA, tapos i-tap mo yung Heart button. Pag nagka-signal, mararamdaman ko agad yan at mapapangiti ako po.",
     "audioKey": "open_miss_me_01",
     "accentColor": "#E8B4B8"
   },
   {
     "id": "open-02",
-    "label": "Open after a heavy case",
-    "title": "You don't have to fix everything",
-    "body": "Your job is heavy because you care about real people. Thank you for showing up gently—now please drink water, unclench your jaw, and remember you are a person who deserves comfort too.",
+    "label": "Open pag mabigat yung araw mo",
+    "title": "Hindi mo kailangan ayusin lahat, Mommy",
+    "body": "Alam kong mabigat yung ginagawa mo sa OJT kasi totoo yung care mo sa mga tao. Salamat po sa pagpapakita nang mabuti today. Uminom ka muna ng tubig, i-relax mo balikat mo, at tandaan mong deserve mo rin magpahinga at alagaan ha.",
     "audioKey": null,
     "accentColor": "#D4A5A5"
   },
   {
     "id": "open-03",
-    "label": "Open when you feel like quitting",
-    "title": "Look at how far you've walked",
-    "body": "Think about Day 1 and how nervous you felt. You've survived every hard morning since then. You don't need to finish all 90 days tonight—just rest and take tomorrow one hour at a time.",
+    "label": "Open pag gusto mo nang sumuko",
+    "title": "Tingnan mo kung gaano ka na kalayo, Mommy",
+    "body": "Alalahanin mo yung Day 1 kung gaano ka kinabahan—pero kinaya mo lahat ng mahihirap na umaga. Hindi mo kailangan tapusin buong OJT tonight. Pahinga ka muna po, tapos bukas isang araw na lang ulit. Super proud ako sayo!",
     "audioKey": null,
     "accentColor": "#C98A8E"
   }

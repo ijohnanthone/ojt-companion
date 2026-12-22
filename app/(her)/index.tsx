@@ -1,8 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,9 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DiagnosticsModal } from '../../components/DiagnosticsModal';
 import { CARD_SHADOW, COLORS } from '../../components/theme';
-import { getPastLiveNoteCount, getSetting, setSetting } from '../../lib/db';
+import { getPastLiveNoteCount, getSetting } from '../../lib/db';
 import {
   DEV_DATE_OVERRIDE_KEY,
   formatLocalDateKey,
@@ -38,22 +36,16 @@ export default function HerTodayScreen() {
   const [todayKey, setTodayKey] = useState<string>('');
   const [messages, setMessages] = useState<Record<SlotType, ResolvedMessage | null> | null>(null);
   const [isDateOverrideActive, setIsDateOverrideActive] = useState(false);
-  const [alarmSetupDismissed, setAlarmSetupDismissed] = useState(true);
   const [pastCount, setPastCount] = useState(0);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
   const [nudgeFeedback, setNudgeFeedback] = useState<string | null>(null);
-  const [diagVisible, setDiagVisible] = useState(false);
-
-  const tapCountRef = useRef(0);
-  const lastTapAtRef = useRef(0);
 
   const loadDay = useCallback(async () => {
     try {
-      const [effectiveKey, rawOverride, dismissedFlag] = await Promise.all([
+      const [effectiveKey, rawOverride] = await Promise.all([
         getEffectiveTodayKey(),
         getSetting(DEV_DATE_OVERRIDE_KEY),
-        getSetting('alarm_setup_dismissed'),
       ]);
       const overrideOn = Boolean(rawOverride && /^\d{4}-\d{2}-\d{2}$/.test(rawOverride.trim()));
       const [dayMessages, archiveCount] = await Promise.all([
@@ -62,7 +54,6 @@ export default function HerTodayScreen() {
       ]);
       setTodayKey(effectiveKey);
       setIsDateOverrideActive(overrideOn);
-      setAlarmSetupDismissed(dismissedFlag === 'true');
       setMessages(dayMessages);
       setPastCount(archiveCount);
     } catch {
@@ -93,20 +84,6 @@ export default function HerTodayScreen() {
     }
   }, [loadDay]);
 
-  const handleCountdownTap = useCallback(() => {
-    const now = Date.now();
-    if (now - lastTapAtRef.current > 2500) {
-      tapCountRef.current = 0;
-    }
-    lastTapAtRef.current = now;
-    tapCountRef.current += 1;
-    if (tapCountRef.current >= 7) {
-      tapCountRef.current = 0;
-      void Haptics.selectionAsync();
-      setDiagVisible(true);
-    }
-  }, []);
-
   const handleHeartNudge = useCallback(async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
@@ -123,7 +100,7 @@ export default function HerTodayScreen() {
   const progress = todayKey ? getOjtProgress(todayKey) : null;
   const progressTitle =
     progress?.phase === 'before'
-      ? `${progress.daysLeft} day${progress.daysLeft === 1 ? '' : 's'} until Day 1`
+      ? 'Hi, Mommy ♡'
       : progress?.phase === 'after'
         ? 'You finished your OJT journey'
         : progress
@@ -131,7 +108,7 @@ export default function HerTodayScreen() {
           : 'Loading today...';
   const progressSubtitle =
     progress?.phase === 'before'
-      ? 'Warm notes are already waiting for your first shift'
+      ? 'Nandito lang ako palagi — kahit malayo tayo, kasama mo ko.'
       : progress?.phase === 'after'
         ? 'So proud of every single shift you gave'
         : progress
@@ -160,7 +137,7 @@ export default function HerTodayScreen() {
           />
         }
       >
-        <Pressable onPress={handleCountdownTap} style={[styles.countdownCard, CARD_SHADOW]}>
+        <View style={[styles.countdownCard, CARD_SHADOW]}>
           <View style={styles.countdownTop}>
             <Text style={styles.countdownDate}>{todayKey || 'Today'}</Text>
             <View style={styles.statusPill}>
@@ -182,36 +159,7 @@ export default function HerTodayScreen() {
               />
             </View>
           ) : null}
-        </Pressable>
-
-        {!alarmSetupDismissed ? (
-          <View style={[styles.setupCard, CARD_SHADOW]}>
-            <Text style={styles.setupTitle}>Quick 30-second alarm setup</Text>
-            <Text style={styles.setupSub}>
-              Set Battery to Unrestricted and Notifications to Allow so your 4 daily notes arrive on
-              time without draining your phone.
-            </Text>
-            <View style={styles.setupActions}>
-              <Pressable
-                onPress={() => {
-                  void Linking.openSettings().catch(() => {});
-                }}
-                style={({ pressed }) => [styles.setupPrimaryBtn, pressed && styles.cardPressed]}
-              >
-                <Text style={styles.setupPrimaryBtnText}>Open App Settings</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setAlarmSetupDismissed(true);
-                  void setSetting('alarm_setup_dismissed', 'true').catch(() => {});
-                }}
-                style={({ pressed }) => [styles.setupGhostBtn, pressed && styles.cardPressed]}
-              >
-                <Text style={styles.setupGhostBtnText}>Got it</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
+        </View>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Today’s Notes</Text>
@@ -227,13 +175,14 @@ export default function HerTodayScreen() {
                   <View style={[styles.slotCard, CARD_SHADOW]}>
                     <View style={styles.slotTop}>
                       <View style={styles.slotBadge}>
-                        <Text style={styles.slotBadgeText}>Starts Jan 7, 2027</Text>
+                        <Text style={styles.slotBadgeText}>For Mommy ♡</Text>
                       </View>
                     </View>
-                    <Text style={styles.slotTitle}>Your daily notes begin on Jan 7</Text>
+                    <Text style={styles.slotTitle}>Nandito lang ako palagi, Mommy</Text>
                     <Text style={styles.slotPreview}>
-                      All 4 daily reminders and special notes are tucked safely offline and will
-                      automatically start on Day 1 of your OJT.
+                      Habang hinihintay natin ang Day 1 mo, pwede ka mag-send ng heart nudge,
+                      mag-doodle, o magbukas ng Comfort notes kahit kailan mo ko ma-miss. I love you
+                      po!
                     </Text>
                   </View>
                 );
@@ -394,14 +343,6 @@ export default function HerTodayScreen() {
           {nudgeFeedback ? <Text style={styles.nudgeFeedback}>{nudgeFeedback}</Text> : null}
         </View>
       </ScrollView>
-
-      <DiagnosticsModal
-        visible={diagVisible}
-        onClose={() => setDiagVisible(false)}
-        onDateOverrideChanged={() => {
-          void loadDay();
-        }}
-      />
     </SafeAreaView>
   );
 }
@@ -631,53 +572,5 @@ const styles = StyleSheet.create({
     color: COLORS.sage,
     fontWeight: '600',
     marginTop: 2,
-  },
-  setupCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 16,
-    gap: 8,
-  },
-  setupTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  setupSub: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    lineHeight: 19,
-  },
-  setupActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
-  },
-  setupPrimaryBtn: {
-    backgroundColor: COLORS.roseDark,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  setupPrimaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.surface,
-  },
-  setupGhostBtn: {
-    backgroundColor: COLORS.blush,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  setupGhostBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.roseDark,
   },
 });

@@ -34,6 +34,13 @@ export type PastNoteSummaryRow = {
   updated_at: number;
 };
 
+export type ComfortVoiceRow = {
+  audio_key: string;
+  voice_uri: string;
+  duration_sec: number;
+  updated_at: number;
+};
+
 export type CanvasCacheRow = {
   id: string;
   strokes_json: string;
@@ -102,6 +109,13 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       voice_uri TEXT,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (date_key, slot)
+    );
+
+    CREATE TABLE IF NOT EXISTS comfort_voices_cache (
+      audio_key TEXT PRIMARY KEY,
+      voice_uri TEXT NOT NULL,
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS canvas_cache (
@@ -290,7 +304,7 @@ export async function listPastLiveNotes(
        voice_uri,
        updated_at
      FROM live_notes_cache
-     WHERE date_key < ?
+     WHERE date_key < ? AND date_key >= '2026-12-01'
      ORDER BY
        date_key DESC,
        CASE slot
@@ -309,7 +323,7 @@ export async function listPastLiveNotes(
 export async function getPastLiveNoteCount(beforeDateKey: string): Promise<number> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ cnt: number }>(
-    'SELECT COUNT(*) AS cnt FROM live_notes_cache WHERE date_key < ?',
+    "SELECT COUNT(*) AS cnt FROM live_notes_cache WHERE date_key < ? AND date_key >= '2026-12-01'",
     beforeDateKey
   );
   return row ? row.cnt : 0;
@@ -344,6 +358,44 @@ export async function upsertLiveNoteCache(note: {
     note.photoBase64 ?? null,
     note.voiceUri ?? null,
     note.updatedAt ?? Date.now()
+  );
+}
+
+// --- Comfort Voices Cache ---
+
+export async function getCachedComfortVoice(audioKey: string): Promise<ComfortVoiceRow | null> {
+  const db = await getDb();
+  return await db.getFirstAsync<ComfortVoiceRow>(
+    'SELECT audio_key, voice_uri, duration_sec, updated_at FROM comfort_voices_cache WHERE audio_key = ?',
+    audioKey
+  );
+}
+
+export async function listCachedComfortVoices(): Promise<ComfortVoiceRow[]> {
+  const db = await getDb();
+  return await db.getAllAsync<ComfortVoiceRow>(
+    'SELECT audio_key, voice_uri, duration_sec, updated_at FROM comfort_voices_cache ORDER BY updated_at DESC'
+  );
+}
+
+export async function upsertComfortVoiceCache(entry: {
+  audioKey: string;
+  voiceUri: string;
+  durationSec: number;
+  updatedAt?: number;
+}): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO comfort_voices_cache (audio_key, voice_uri, duration_sec, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(audio_key) DO UPDATE SET
+       voice_uri = excluded.voice_uri,
+       duration_sec = excluded.duration_sec,
+       updated_at = excluded.updated_at`,
+    entry.audioKey,
+    entry.voiceUri,
+    Math.max(0, Math.round(entry.durationSec)),
+    entry.updatedAt ?? Date.now()
   );
 }
 

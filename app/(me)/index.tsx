@@ -27,9 +27,11 @@ import {
   SlotType,
 } from '../../lib/messageEngine';
 import {
+  COMFORT_VOICE_SLOTS,
   flushOutbox,
   GentleSyncStatus,
   HeartNudgePayload,
+  queueComfortVoiceClip,
   queueHeartNudge,
   queueLiveNoteOverride,
   subscribeSyncState,
@@ -59,6 +61,10 @@ export default function MeLiveNoteScreen() {
   const [audioKey, setAudioKey] = useState<string | null>(null);
   const [pickedPhoto, setPickedPhoto] = useState<PickedPhoto | null>(null);
   const [recordedVoice, setRecordedVoice] = useState<RecordedVoiceClip | null>(null);
+  const [comfortVoiceSlot, setComfortVoiceSlot] = useState<string>(COMFORT_VOICE_SLOTS[0].key);
+  const [comfortVoiceClip, setComfortVoiceClip] = useState<RecordedVoiceClip | null>(null);
+  const [sendingComfortVoice, setSendingComfortVoice] = useState(false);
+  const [comfortVoiceFeedback, setComfortVoiceFeedback] = useState<string | null>(null);
   const [latestNudge, setLatestNudge] = useState<HeartNudgePayload | null>(null);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
@@ -169,6 +175,18 @@ export default function MeLiveNoteScreen() {
       setFeedback('Please enter a valid YYYY-MM-DD date.');
       return;
     }
+    if (todayKey && trimmedDate < todayKey) {
+      const suggestion =
+        trimmedDate.slice(0, 4) <= todayKey.slice(0, 4)
+          ? `${Number(todayKey.slice(0, 4)) + 1}${trimmedDate.slice(4)}`
+          : null;
+      setFeedback(
+        suggestion
+          ? `That date (${trimmedDate}) is in the past—did you mean ${suggestion}?`
+          : `That date (${trimmedDate}) is already in the past.`
+      );
+      return;
+    }
     if (!title.trim() || !body.trim()) {
       setFeedback('Please add both a title and a note body.');
       return;
@@ -197,7 +215,35 @@ export default function MeLiveNoteScreen() {
     } finally {
       setSaving(false);
     }
-  }, [audioKey, body, dateKey, pickedPhoto, recordedVoice, slot, title]);
+  }, [audioKey, body, dateKey, pickedPhoto, recordedVoice, slot, title, todayKey]);
+
+  const handleSendComfortVoice = useCallback(async () => {
+    if (!comfortVoiceClip) {
+      setComfortVoiceFeedback('Record a voice clip first before sending.');
+      return;
+    }
+    setSendingComfortVoice(true);
+    setComfortVoiceFeedback(null);
+    try {
+      await queueComfortVoiceClip(
+        comfortVoiceSlot,
+        comfortVoiceClip.uri,
+        comfortVoiceClip.durationSec
+      );
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const slotLabel =
+        COMFORT_VOICE_SLOTS.find((s) => s.key === comfortVoiceSlot)?.label ?? comfortVoiceSlot;
+      setComfortVoiceClip(null);
+      setComfortVoiceFeedback(
+        `Saved & queued "${slotLabel}" — it will replace the previous clip and download to her phone when she has signal.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save voice clip right now.';
+      setComfortVoiceFeedback(msg);
+    } finally {
+      setSendingComfortVoice(false);
+    }
+  }, [comfortVoiceClip, comfortVoiceSlot]);
 
   const progress = todayKey ? getOjtProgress(todayKey) : null;
   const progressTitle =
@@ -412,6 +458,62 @@ export default function MeLiveNoteScreen() {
               ]}
             >
               <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Schedule Note'}</Text>
+            </Pressable>
+          </View>
+
+          <View style={[styles.card, CARD_SHADOW]}>
+            <Text style={styles.sectionTitle}>Comfort & Pretend Call Voice Clips</Text>
+            <Text style={styles.hintText}>
+              Record a clip (up to 45s) for Hold My Hand, Pretend Calls, or Open When Miss Me.
+              Sending again replaces the previous recording automatically once she has signal.
+            </Text>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Voice Clip Slot</Text>
+              <View style={styles.pillRow}>
+                {COMFORT_VOICE_SLOTS.map((item) => {
+                  const active = comfortVoiceSlot === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() => {
+                        setComfortVoiceSlot(item.key);
+                        setComfortVoiceFeedback(null);
+                      }}
+                      style={[styles.slotPill, active && styles.slotPillActive]}
+                    >
+                      <Text style={[styles.slotPillText, active && styles.slotPillTextActive]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Record Clip (Auto-compressed)</Text>
+              <VoiceNoteRecorder value={comfortVoiceClip} onChange={setComfortVoiceClip} />
+            </View>
+
+            {comfortVoiceFeedback ? (
+              <Text style={styles.successText}>{comfortVoiceFeedback}</Text>
+            ) : null}
+
+            <Pressable
+              onPress={() => {
+                void handleSendComfortVoice();
+              }}
+              disabled={sendingComfortVoice}
+              style={({ pressed }) => [
+                styles.saveBtn,
+                sendingComfortVoice && styles.btnDisabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.saveBtnText}>
+                {sendingComfortVoice ? 'Sending...' : 'Send & Replace Voice Clip'}
+              </Text>
             </Pressable>
           </View>
         </ScrollView>

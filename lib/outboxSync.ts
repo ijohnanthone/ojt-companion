@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import {
   enqueueOutboxItem,
+  getCachedComfortVoice,
   getPendingOutboxByLane,
   getPendingOutboxCounts,
   getSetting,
@@ -10,6 +11,7 @@ import {
   OutboxItemRow,
   updateJournalSyncFlags,
   upsertCanvasCache,
+  upsertComfortVoiceCache,
   upsertLiveNoteCache,
 } from './db';
 import {
@@ -102,6 +104,58 @@ type JournalVoiceQueuePayload = {
   durationSec: number;
   createdAt: number;
 };
+
+type ComfortVoiceQueuePayload = {
+  audioKey: string;
+  voiceUri: string;
+  durationSec: number;
+  updatedAt: number;
+};
+
+export const COMFORT_VOICE_SLOTS = [
+  { key: 'hold_hand_calm_01', label: 'Hold My Hand' },
+  { key: 'pretend_call_morning_01', label: 'Morning Call' },
+  { key: 'pretend_call_night_01', label: 'Night Call' },
+  { key: 'open_miss_me_01', label: 'Open When Miss Me' },
+] as const;
+
+export async function queueComfortVoiceClip(
+  audioKey: string,
+  recordedVoiceUri: string,
+  durationSec: number
+): Promise<void> {
+  const updatedAt = Date.now();
+  const stored = await storeRecordedVoiceNote(
+    recordedVoiceUri,
+    `comfort_${audioKey}_${updatedAt}`,
+    durationSec
+  );
+
+  await upsertComfortVoiceCache({
+    audioKey,
+    voiceUri: stored.uri,
+    durationSec: stored.durationSec,
+    updatedAt,
+  });
+
+  const payload: ComfortVoiceQueuePayload = {
+    audioKey,
+    voiceUri: stored.uri,
+    durationSec: stored.durationSec,
+    updatedAt,
+  };
+
+  await enqueueOutboxItem({
+    id: `comfort_voice:${audioKey}`,
+    lane: 2,
+    kind: 'comfort_voice',
+    refPath: ROOM_PATHS.comfortVoice(audioKey),
+    payloadJson: JSON.stringify(payload),
+    createdAt: updatedAt,
+  });
+
+  flushOutboxQuietly('comfort_voice');
+}
 
 export type GentleSyncStatus =
   | 'Saved safely on your phone'
@@ -547,6 +601,44 @@ async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
     return false;
   }
 
+  if (item.kind === 'comfort_voice') {
+    const meta = JSON.parse(item.payload_json) as ComfortVoiceQueuePayload;
+    let base64: string;
+    try {
+      base64 = await readVoiceNoteBase64(meta.voiceUri);
+    } catch (err) {
+      const msg = errorText(err);
+      await markOutboxItemFailed(item.id, msg);
+      return false;
+    }
+
+    const uploadPayload = {
+      audioKey: meta.audioKey,
+      voiceBase64: base64,
+      durationSec: meta.durationSec,
+      updatedAt: meta.updatedAt,
+    };
+
+    const result = await sendWithOneRetry(() =>
+      rtdbSetWithTimeout(item.ref_path, uploadPayload, LANE2_TIMEOUT_MS)
+    );
+
+    if (result.ok) {
+      await markOutboxItemSent(item.id);
+      void notifyPartnerPush({
+        senderRole: 'me',
+        kind: 'live_note',
+        title: 'New voice clip from him ♪',
+        body: 'Open Comfort Shelf to listen & save offline.',
+        route: '/(her)/comfort',
+      });
+      return true;
+    }
+
+    await markOutboxItemFailed(item.id, result.error);
+    return false;
+  }
+
   if (item.kind === 'journal_voice') {
     const meta = JSON.parse(item.payload_json) as JournalVoiceQueuePayload;
     let base64: string;
@@ -714,6 +806,49 @@ export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> 
           updatedAt: note.updatedAt ?? Date.now(),
         });
         notesUpdated = true;
+      }
+    }
+  } catch {
+    // Non-fatal on weak signal
+  }
+
+  // Pull overridable Comfort & Pretend Call voice clips into local offline storage
+  try {
+    const comfortVoices = await rtdbGetWithTimeout<
+      Record<
+        string,
+        {
+          audioKey?: string;
+          voiceBase64?: string;
+          durationSec?: number;
+          updatedAt?: number;
+        }
+      >
+    >(ROOM_PATHS.comfortVoicesRoot, SNAPSHOT_TIMEOUT_MS);
+
+    if (comfortVoices && typeof comfortVoices === 'object') {
+      for (const [audioKey, clip] of Object.entries(comfortVoices)) {
+        if (!clip || typeof clip.voiceBase64 !== 'string' || clip.voiceBase64.length === 0) {
+          continue;
+        }
+        const remoteUpdatedAt = typeof clip.updatedAt === 'number' ? clip.updatedAt : Date.now();
+        const existing = await getCachedComfortVoice(audioKey);
+        const existingFile = getExistingVoiceNoteUri(`comfort_${audioKey}`);
+        if (existing && existingFile && remoteUpdatedAt <= existing.updated_at) {
+          continue;
+        }
+        try {
+          const localUri = saveBase64VoiceToLocal(clip.voiceBase64, `comfort_${audioKey}`);
+          await upsertComfortVoiceCache({
+            audioKey,
+            voiceUri: localUri,
+            durationSec: typeof clip.durationSec === 'number' ? clip.durationSec : 0,
+            updatedAt: remoteUpdatedAt,
+          });
+          notesUpdated = true;
+        } catch {
+          // Non-fatal if a single clip fails to decode
+        }
       }
     }
   } catch {

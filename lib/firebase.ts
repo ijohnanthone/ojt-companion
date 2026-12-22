@@ -33,6 +33,8 @@ export const ROOM_PATHS = {
   liveNote: (dateKey: string, slot: string) => `${ROOT}/liveNotes/${dateKey}/${slot}`,
   scheduledRoot: `${ROOT}/scheduled`,
   scheduledItem: (dateKey: string, slot: string) => `${ROOT}/scheduled/${dateKey}_${slot}`,
+  comfortVoicesRoot: `${ROOT}/comfortVoices`,
+  comfortVoice: (audioKey: string) => `${ROOT}/comfortVoices/${audioKey}`,
   tokensRoot: `${ROOT}/tokens`,
   token: (role: 'me' | 'her') => `${ROOT}/tokens/${role}`,
   journalMetaRoot: `${ROOT}/journalMeta`,

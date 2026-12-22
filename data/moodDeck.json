@@ -2,57 +2,57 @@
   {
     "id": "mood-miss-01",
     "mood": "miss_you",
-    "title": "I'm counting down too",
-    "body": "Same sky, same moon, just a temporary distance. Tap Send a Heart and know I'll carry you in my mind through the whole day.",
+    "title": "Nagbibilang din ako ng araw, Mommy",
+    "body": "Iisang langit lang tayo kahit malayo sa ngayon. I-tap mo lang yung Heart button ha—buong araw ka pa ring nasa isip ko po. Miss na miss na kita!",
     "audioKey": null
   },
   {
     "id": "mood-miss-02",
     "mood": "miss_you",
-    "title": "Save me a story for when we talk",
-    "body": "Write down the tiniest detail about your day right now—even what you ate for lunch. I love reading the little things you notice.",
+    "title": "I-save mo kwento mo para sakin ha",
+    "body": "Kahit pinakamaliit na nangyari sayo today—kahit ulam mo sa lunch—i-kwento mo sakin pag nagkausap na tayo. Gustong-gusto kong naririnig lahat tungkol sayo, Mommy!",
     "audioKey": null
   },
   {
     "id": "mood-heavy-01",
     "mood": "heavy_shift",
-    "title": "Leave the office weight here",
-    "body": "Take one deep breath in for 4 counts, hold for 4, breathe out for 6. You gave them empathy today; now give yourself gentleness.",
+    "title": "Iwan mo na muna yung bigat dito",
+    "body": "Hinga ka nang malalim Mommy—inhale 4 counts, hold 4, exhale 6. Binigay mo na lahat ng pasensya mo sa iba today; ngayon sarili mo naman po.",
     "audioKey": null
   },
   {
     "id": "mood-heavy-02",
     "mood": "heavy_shift",
-    "title": "You handled that with grace",
-    "body": "Even if it felt awkward, rushed, or heartbreaking, showing up calmly matters more than perfection. I'm so proud of you.",
+    "title": "Ang galing mo pa rin today, Mommy",
+    "body": "Kahit magulo, nagmamadali, o nakakapagod yung duty, sapat na yung nagpakita ka nang may malasakit. Sobrang proud ako sayo po, palagi.",
     "audioKey": null
   },
   {
     "id": "mood-exhausted-01",
     "mood": "exhausted",
-    "title": "Permission to do the bare minimum",
-    "body": "Drink water. Eat something easy. Lie down early. Tomorrow-you can figure out the rest—tonight-you just gets to rest.",
+    "title": "Okay lang mag-rest nang maaga tonight",
+    "body": "Inom ng tubig. Kain ng madali. Higa na po nang maaga. Bukas na yung iba—ngayong gabi, pahinga lang muna ang kailangan ng Mommy ko.",
     "audioKey": null
   },
   {
     "id": "mood-exhausted-02",
     "mood": "exhausted",
-    "title": "Unclench your shoulders",
-    "body": "Notice your jaw, your forehead, and your hands. Soften all three right now. You've earned the deepest sleep tonight.",
+    "title": "I-relax mo balikat mo, Mommy",
+    "body": "Pansinin mo panga mo, noo mo, at kamay mo—luwagan mo lahat ngayon ha. Deserve mo ng pinaka-mahimbing na tulog tonight. I love you po!",
     "audioKey": null
   },
   {
     "id": "mood-smile-01",
     "mood": "need_a_smile",
-    "title": "Reminder: you're ridiculously cute",
-    "body": "Even tired in your OJT ID lanyard, even with messy hair on a humid commute—you're still the person who makes my whole day brighter.",
+    "title": "Reminder: ang cute mo sobra HAHAHA",
+    "body": "Kahit pagod ka na sa OJT at medyo gulo pa buhok mo galing biyahe, ikaw pa rin pinaka-paborito kong tao na nagpapasaya ng araw ko, Mommy!",
     "audioKey": null
   },
   {
     "id": "mood-smile-02",
     "mood": "need_a_smile",
-    "title": "Mental coupon: one hug & treat",
-    "body": "Redeemable immediately after April 7 for unlimited tight hugs, your favorite food, and zero paperwork allowed for the whole weekend.",
+    "title": "Libreng date & hug pagkatapos ng OJT",
+    "body": "Promise yan pagkatapos ng April 7: mahabang VC date muna, tapos totoong date at libreng kain pag nagkita na tayo sa personal balang araw HAHAHA I love you Mommy!",
     "audioKey": null
   }
 ]

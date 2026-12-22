@@ -1,6 +1,7 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { getCachedComfortVoice } from '../lib/db';
 import { getMediaEntry } from '../lib/mediaRegistry';
 import { COLORS, formatDuration } from './theme';
 
@@ -10,6 +11,7 @@ export type VoiceNotePlayerProps = {
   label?: string;
   durationSec?: number;
   compact?: boolean;
+  refreshToken?: number;
 };
 
 export function VoiceNotePlayer({
@@ -18,11 +20,39 @@ export function VoiceNotePlayer({
   label,
   durationSec,
   compact = false,
+  refreshToken = 0,
 }: VoiceNotePlayerProps) {
+  const [cachedClip, setCachedClip] = useState<{ uri: string; durationSec: number } | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    if (uri || !audioKey) {
+      setCachedClip(null);
+      return;
+    }
+    getCachedComfortVoice(audioKey)
+      .then((row) => {
+        if (!mounted) return;
+        if (row && row.voice_uri) {
+          setCachedClip({ uri: row.voice_uri, durationSec: row.duration_sec });
+        } else {
+          setCachedClip(null);
+        }
+      })
+      .catch(() => {
+        if (mounted) setCachedClip(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [audioKey, uri, refreshToken]);
+
   const entry = uri ? null : getMediaEntry(audioKey);
-  const source = uri ? { uri } : (entry?.source ?? null);
+  const effectiveUri = uri ?? cachedClip?.uri ?? null;
+  const source = effectiveUri ? { uri: effectiveUri } : (entry?.source ?? null);
   const displayLabel = label ?? entry?.label ?? 'Voice note';
-  const fallbackDuration = durationSec ?? entry?.durationSec ?? 0;
+  const fallbackDuration =
+    durationSec ?? (cachedClip?.durationSec ? cachedClip.durationSec : entry?.durationSec) ?? 0;
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
 
@@ -45,7 +75,7 @@ export function VoiceNotePlayer({
     player.play();
   }, [player, source]);
 
-  if (!uri && !entry) {
+  if (!effectiveUri && !entry) {
     return null;
   }
 
@@ -60,7 +90,7 @@ export function VoiceNotePlayer({
             {displayLabel}
           </Text>
           <Text style={styles.subLabel}>
-            Voice note · {formatDuration(fallbackDuration)} · Recording coming soon
+            Wala pang voice clip dito — magda-download agad pag nag-send siya at may signal
           </Text>
         </View>
       </View>
