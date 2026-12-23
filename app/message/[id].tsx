@@ -1,23 +1,47 @@
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FullPhotoView } from '../../components/FullPhotoView';
-import { CARD_SHADOW, COLORS } from '../../components/theme';
+import { CARD_SHADOW, COLORS, USER_ROLE_KEY } from '../../components/theme';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
-import { getMessageById, ResolvedMessage } from '../../lib/messageEngine';
+import { getSetting } from '../../lib/db';
+import { getEffectiveTodayKey, getMessageById, ResolvedMessage } from '../../lib/messageEngine';
+import { saveAndQueueJournalEntry } from '../../lib/outboxSync';
 
 export default function MessageDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [message, setMessage] = useState<ResolvedMessage | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isHerRole, setIsHerRole] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyFeedback, setReplyFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    getSetting(USER_ROLE_KEY)
+      .then((role) => {
+        if (mounted) setIsHerRole(role !== 'me');
+      })
+      .catch(() => {
+        if (mounted) setIsHerRole(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -50,6 +74,29 @@ export default function MessageDetailScreen() {
     }
   }, []);
 
+  const handleSendReply = useCallback(async () => {
+    if (sendingReply || !replyText.trim() || !message) return;
+    setSendingReply(true);
+    setReplyFeedback(null);
+    try {
+      const todayKey = await getEffectiveTodayKey();
+      await saveAndQueueJournalEntry({
+        dateKey: todayKey,
+        mood: null,
+        text: `Replying to "${message.title}" (${message.dateKey}):\n${replyText.trim()}`,
+        pickedPhotoUri: null,
+        recordedVoiceUri: null,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setReplyText('');
+      setReplyFeedback("Reply saved safely — it'll reach him as soon as signal passes by ♡");
+    } catch {
+      setReplyFeedback('Could not save your reply right now. Please try again.');
+    } finally {
+      setSendingReply(false);
+    }
+  }, [message, replyText, sendingReply]);
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.topBar}>
@@ -71,42 +118,81 @@ export default function MessageDetailScreen() {
           </Pressable>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={[styles.stationery, CARD_SHADOW]}>
-            <View style={styles.badgeRow}>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{message.badgeLabel}</Text>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+            <View style={[styles.stationery, CARD_SHADOW]}>
+              <View style={styles.badgeRow}>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{message.badgeLabel}</Text>
+                </View>
+                <Text style={styles.dateText}>{message.dateKey}</Text>
               </View>
-              <Text style={styles.dateText}>{message.dateKey}</Text>
+
+              <View style={styles.divider} />
+
+              <Text style={styles.title}>{message.title}</Text>
+              {message.photoBase64 ? (
+                <FullPhotoView
+                  uri={`data:image/jpeg;base64,${message.photoBase64}`}
+                  maxHeight={460}
+                />
+              ) : null}
+              <Text style={styles.body}>{message.body}</Text>
+
+              {message.voiceUri ? (
+                <View style={styles.audioWrap}>
+                  <VoiceNotePlayer uri={message.voiceUri} label="Voice note from him" />
+                </View>
+              ) : message.audioKey ? (
+                <View style={styles.audioWrap}>
+                  <VoiceNotePlayer audioKey={message.audioKey} />
+                </View>
+              ) : null}
+
+              <View style={styles.signOff}>
+                <Text style={styles.signOffHeart}>♡</Text>
+                <Text style={styles.signOffText}>Always right here with you</Text>
+              </View>
             </View>
 
-            <View style={styles.divider} />
-
-            <Text style={styles.title}>{message.title}</Text>
-            {message.photoBase64 ? (
-              <FullPhotoView
-                uri={`data:image/jpeg;base64,${message.photoBase64}`}
-                maxHeight={460}
-              />
-            ) : null}
-            <Text style={styles.body}>{message.body}</Text>
-
-            {message.voiceUri ? (
-              <View style={styles.audioWrap}>
-                <VoiceNotePlayer uri={message.voiceUri} label="Voice note from him" />
+            {isHerRole ? (
+              <View style={[styles.replyCard, CARD_SHADOW]}>
+                <Text style={styles.replyTitle}>Reply to this note ♡</Text>
+                <TextInput
+                  value={replyText}
+                  onChangeText={(text) => {
+                    setReplyText(text);
+                    if (replyFeedback) setReplyFeedback(null);
+                  }}
+                  placeholder="Write a quick reply to him..."
+                  placeholderTextColor={COLORS.textMuted}
+                  multiline
+                  textAlignVertical="top"
+                  style={styles.replyInput}
+                />
+                {replyFeedback ? <Text style={styles.replyFeedback}>{replyFeedback}</Text> : null}
+                <Pressable
+                  onPress={() => {
+                    void handleSendReply();
+                  }}
+                  disabled={sendingReply || !replyText.trim()}
+                  style={({ pressed }) => [
+                    styles.replyBtn,
+                    (sendingReply || !replyText.trim()) && styles.replyBtnDisabled,
+                    pressed && styles.replyBtnPressed,
+                  ]}
+                >
+                  <Text style={styles.replyBtnText}>
+                    {sendingReply ? 'Saving...' : 'Send Reply ♡'}
+                  </Text>
+                </Pressable>
               </View>
-            ) : message.audioKey ? (
-              <View style={styles.audioWrap}>
-                <VoiceNotePlayer audioKey={message.audioKey} />
-              </View>
             ) : null}
-
-            <View style={styles.signOff}>
-              <Text style={styles.signOffHeart}>♡</Text>
-              <Text style={styles.signOffText}>Always right here with you</Text>
-            </View>
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );
@@ -116,6 +202,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: COLORS.bg,
+  },
+  flex: {
+    flex: 1,
   },
   topBar: {
     paddingHorizontal: 20,
@@ -168,6 +257,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     paddingBottom: 36,
+    gap: 16,
   },
   stationery: {
     backgroundColor: COLORS.surface,
@@ -236,5 +326,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textMuted,
     fontStyle: 'italic',
+  },
+  replyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+    gap: 10,
+  },
+  replyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  replyInput: {
+    minHeight: 88,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 20,
+  },
+  replyFeedback: {
+    fontSize: 13,
+    color: COLORS.sage,
+    fontWeight: '600',
+  },
+  replyBtn: {
+    backgroundColor: COLORS.roseDark,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  replyBtnDisabled: {
+    opacity: 0.45,
+  },
+  replyBtnPressed: {
+    opacity: 0.85,
+  },
+  replyBtnText: {
+    color: COLORS.surface,
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
