@@ -3,7 +3,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS, formatShortDate } from '../../components/theme';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
 import { RecordedVoiceClip, VoiceNoteRecorder } from '../../components/VoiceNoteRecorder';
@@ -234,7 +234,7 @@ export default function HerWriteBackScreen() {
 
             {pickedPhotoUri ? (
               <View style={styles.photoPreviewWrap}>
-                <Image source={{ uri: pickedPhotoUri }} style={styles.photoPreview} />
+                <FullPhotoView uri={pickedPhotoUri} maxHeight={320} borderRadius={14} />
                 <Pressable
                   onPress={() => setPickedPhotoUri(null)}
                   style={styles.removePhotoBtn}
@@ -319,7 +319,12 @@ export default function HerWriteBackScreen() {
                     <Text style={styles.entryText}>{entry.text}</Text>
 
                     {entry.photo_uri ? (
-                      <Image source={{ uri: entry.photo_uri }} style={styles.entryThumb} />
+                      <FullPhotoView
+                        uri={entry.photo_uri}
+                        maxHeight={320}
+                        borderRadius={12}
+                        showHint={false}
+                      />
                     ) : null}
 
                     {entry.voice_uri ? (
@@ -459,12 +464,6 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: 'flex-start',
   },
-  photoPreview: {
-    width: '100%',
-    height: 170,
-    borderRadius: 14,
-    backgroundColor: COLORS.blush,
-  },
   removePhotoBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -594,12 +593,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.text,
     lineHeight: 21,
-  },
-  entryThumb: {
-    width: '100%',
-    height: 160,
-    borderRadius: 12,
-    backgroundColor: COLORS.blush,
   },
   entryTime: {
     fontSize: 11,

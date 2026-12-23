@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS, formatShortDate } from '../../components/theme';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
 import { ROOM_PATHS, rtdbGetWithTimeout, subscribeRtdb } from '../../lib/firebase';
@@ -181,10 +181,10 @@ export default function MeInboxScreen() {
                   {note.hasPhoto ? (
                     <View style={styles.photoWrap}>
                       {photoState?.dataUri ? (
-                        <Image
-                          source={{ uri: photoState.dataUri }}
-                          style={styles.photo}
-                          resizeMode="cover"
+                        <FullPhotoView
+                          uri={photoState.dataUri}
+                          maxHeight={420}
+                          borderRadius={14}
                         />
                       ) : (
                         <Pressable
@@ -360,12 +360,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.roseDark,
-  },
-  photo: {
-    width: '100%',
-    height: 220,
-    borderRadius: 14,
-    backgroundColor: COLORS.blush,
   },
   photoError: {
     fontSize: 12,

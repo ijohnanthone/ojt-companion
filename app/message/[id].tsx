@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS } from '../../components/theme';
 import { VoiceNotePlayer } from '../../components/VoiceNotePlayer';
 import { getMessageById, ResolvedMessage } from '../../lib/messageEngine';
@@ -84,10 +84,9 @@ export default function MessageDetailScreen() {
 
             <Text style={styles.title}>{message.title}</Text>
             {message.photoBase64 ? (
-              <Image
-                source={{ uri: `data:image/jpeg;base64,${message.photoBase64}` }}
-                style={styles.photo}
-                resizeMode="cover"
+              <FullPhotoView
+                uri={`data:image/jpeg;base64,${message.photoBase64}`}
+                maxHeight={460}
               />
             ) : null}
             <Text style={styles.body}>{message.body}</Text>
@@ -217,12 +216,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.text,
     lineHeight: 26,
-  },
-  photo: {
-    width: '100%',
-    height: 240,
-    borderRadius: 16,
-    backgroundColor: COLORS.blush,
   },
   audioWrap: {
     marginTop: 6,

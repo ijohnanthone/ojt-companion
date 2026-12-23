@@ -3,7 +3,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DiagnosticsModal } from '../../components/DiagnosticsModal';
+import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS, formatTimestamp } from '../../components/theme';
 import { RecordedVoiceClip, VoiceNoteRecorder } from '../../components/VoiceNoteRecorder';
 import { ROOM_PATHS, subscribeRtdb } from '../../lib/firebase';
@@ -419,7 +419,7 @@ export default function MeLiveNoteScreen() {
               <Text style={styles.label}>Optional Photo Attachment</Text>
               {pickedPhoto ? (
                 <View style={styles.photoPreviewWrap}>
-                  <Image source={{ uri: pickedPhoto.uri }} style={styles.photoPreview} />
+                  <FullPhotoView uri={pickedPhoto.uri} maxHeight={320} borderRadius={14} />
                   <Pressable
                     onPress={() => setPickedPhoto(null)}
                     style={styles.removePhotoBtn}
@@ -728,12 +728,6 @@ const styles = StyleSheet.create({
   },
   photoPreviewWrap: {
     gap: 8,
-  },
-  photoPreview: {
-    width: '100%',
-    height: 180,
-    borderRadius: 14,
-    backgroundColor: COLORS.blush,
   },
   removePhotoBtn: {
     alignSelf: 'flex-start',
