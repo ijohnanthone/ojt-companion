@@ -172,6 +172,11 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   } catch {
     // Column already exists
   }
+  try {
+    await db.runAsync("DELETE FROM outbox_queue WHERE status = 'sent'");
+  } catch {
+    // Non-fatal cleanup
+  }
 }
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
@@ -545,10 +550,7 @@ export async function getPendingOutboxByLane(lane: 1 | 2): Promise<OutboxItemRow
 
 export async function markOutboxItemSent(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    `UPDATE outbox_queue SET status = 'sent', last_error = NULL WHERE id = ?`,
-    id
-  );
+  await db.runAsync('DELETE FROM outbox_queue WHERE id = ?', id);
 }
 
 export async function markOutboxItemFailed(id: string, errorMessage: string): Promise<void> {

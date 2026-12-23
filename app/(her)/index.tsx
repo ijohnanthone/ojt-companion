@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -36,6 +37,7 @@ export default function HerTodayScreen() {
   const [todayKey, setTodayKey] = useState<string>('');
   const [messages, setMessages] = useState<Record<SlotType, ResolvedMessage | null> | null>(null);
   const [isDateOverrideActive, setIsDateOverrideActive] = useState(false);
+  const [clockTick, setClockTick] = useState(() => Date.now());
   const [pastCount, setPastCount] = useState(0);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
@@ -63,7 +65,14 @@ export default function HerTodayScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setClockTick(Date.now());
       void loadDay();
+      const timer = setInterval(() => {
+        setClockTick(Date.now());
+      }, 30_000);
+      return () => {
+        clearInterval(timer);
+      };
     }, [loadDay])
   );
 
@@ -71,8 +80,17 @@ export default function HerTodayScreen() {
     const unsub = subscribeSyncState((snap) => {
       setSyncStatus(snap.status);
     });
-    return unsub;
-  }, []);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        setClockTick(Date.now());
+        void loadDay();
+      }
+    });
+    return () => {
+      unsub();
+      appStateSub.remove();
+    };
+  }, [loadDay]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -237,8 +255,8 @@ export default function HerTodayScreen() {
               const msg = messages?.[slot];
               const isLocked =
                 !isDateOverrideActive &&
-                todayKey === formatLocalDateKey(new Date()) &&
-                Date.now() < parseLocalDateTime(todayKey, SLOT_TIMES[slot]).getTime();
+                todayKey === formatLocalDateKey(new Date(clockTick)) &&
+                clockTick < parseLocalDateTime(todayKey, SLOT_TIMES[slot]).getTime();
               const unlockTimeLabel = SLOT_LABELS[slot].split('·')[1]?.trim() ?? SLOT_TIMES[slot];
 
               if (isLocked) {

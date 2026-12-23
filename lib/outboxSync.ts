@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {
   enqueueOutboxItem,
   getCachedComfortVoice,
+  getCachedLiveNote,
   getPendingOutboxByLane,
   getPendingOutboxCounts,
   getSetting,
@@ -181,7 +182,21 @@ export type OutboxFlushResult = {
   lane2SkippedWifiOnly: boolean;
 };
 
+const SEND_ONLY_REASONS = new Set([
+  'heart_nudge',
+  'doodle',
+  'scheduled_note',
+  'comfort_voice',
+  'journal_entry',
+]);
+const FORCE_PULL_REASONS = new Set(['cold_start', 'pull_to_refresh']);
+const SNAPSHOT_PULL_COOLDOWN_MS = 30_000;
+
 let activeFlushPromise: Promise<OutboxFlushResult> | null = null;
+let pendingFlush = false;
+let pendingShouldPull = false;
+let pendingForcePull = false;
+let lastSnapshotPullAt = 0;
 let lastState: SyncStateSnapshot = {
   status: 'Saved safely on your phone',
   isFlushing: false,
@@ -273,7 +288,7 @@ export async function queueHeartNudge(
   };
 
   await enqueueOutboxItem({
-    id: payload.id,
+    id: 'heart_nudge:latest',
     lane: 1,
     kind: 'heart_nudge',
     refPath: ROOM_PATHS.nudgeLatest,
@@ -302,7 +317,7 @@ export async function queueDoodlePacket(packet: DoodlePacket): Promise<DoodlePac
   });
 
   await enqueueOutboxItem({
-    id: packet.id,
+    id: 'doodle:latest',
     lane: 1,
     kind: 'doodle',
     refPath: ROOM_PATHS.canvasLatest,
@@ -714,43 +729,25 @@ async function flushLane2Item(item: OutboxItemRow): Promise<boolean> {
  * Pulls latest remote snapshots (live notes + canvas) into SQLite cache so the
  * app remains populated even when signal drops again.
  */
-export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> {
+export async function pullRemoteSnapshots(
+  force = false
+): Promise<{ notesUpdated: boolean }> {
   if (!isFirebaseConfigured()) return { notesUpdated: false };
+  const now = Date.now();
+  if (!force && lastSnapshotPullAt > 0 && now - lastSnapshotPullAt < SNAPSHOT_PULL_COOLDOWN_MS) {
+    return { notesUpdated: false };
+  }
+  lastSnapshotPullAt = now;
   let notesUpdated = false;
 
-  try {
-    const liveNotes = await rtdbGetWithTimeout<
+  const [liveNotesRes, scheduledRes, comfortVoicesRes, canvasRes] = await Promise.allSettled([
+    rtdbGetWithTimeout<
       Record<
         string,
         Record<string, { title: string; body: string; audioKey?: string | null; updatedAt?: number }>
       >
-    >(ROOM_PATHS.liveNotesRoot, SNAPSHOT_TIMEOUT_MS);
-
-    if (liveNotes && typeof liveNotes === 'object') {
-      for (const [dateKey, slotsObj] of Object.entries(liveNotes)) {
-        if (!slotsObj || typeof slotsObj !== 'object') continue;
-        for (const [slot, note] of Object.entries(slotsObj)) {
-          if (note && typeof note.title === 'string' && typeof note.body === 'string') {
-            await upsertLiveNoteCache({
-              dateKey,
-              slot,
-              title: note.title,
-              body: note.body,
-              audioKey: note.audioKey ?? null,
-              updatedAt: note.updatedAt ?? Date.now(),
-            });
-            notesUpdated = true;
-          }
-        }
-      }
-    }
-  } catch {
-    // Non-fatal on weak signal
-  }
-
-  // Pull scheduled date+slot notes including missed past days for Keepsake Archive
-  try {
-    const scheduled = await rtdbGetWithTimeout<
+    >(ROOM_PATHS.liveNotesRoot, SNAPSHOT_TIMEOUT_MS),
+    rtdbGetWithTimeout<
       Record<
         string,
         {
@@ -765,56 +762,8 @@ export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> 
           updatedAt?: number;
         }
       >
-    >(ROOM_PATHS.scheduledRoot, SNAPSHOT_TIMEOUT_MS);
-
-    if (scheduled && typeof scheduled === 'object') {
-      for (const [compoundKey, note] of Object.entries(scheduled)) {
-        if (!note || typeof note.title !== 'string' || typeof note.body !== 'string') continue;
-        const sepIdx = compoundKey.indexOf('_');
-        const dateKey =
-          typeof note.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(note.dateKey)
-            ? note.dateKey
-            : sepIdx > 0
-              ? compoundKey.slice(0, sepIdx)
-              : '';
-        const slot =
-          typeof note.slot === 'string' && note.slot.length > 0
-            ? note.slot
-            : sepIdx > 0
-              ? compoundKey.slice(sepIdx + 1)
-              : '';
-        if (!dateKey || !slot) continue;
-        let localVoiceUri: string | null = null;
-        if (typeof note.voiceBase64 === 'string' && note.voiceBase64.length > 0) {
-          try {
-            const voiceId = `sched_${dateKey}_${slot}`;
-            localVoiceUri =
-              getExistingVoiceNoteUri(voiceId) ??
-              saveBase64VoiceToLocal(note.voiceBase64, voiceId);
-          } catch {
-            localVoiceUri = null;
-          }
-        }
-        await upsertLiveNoteCache({
-          dateKey,
-          slot,
-          title: note.title,
-          body: note.body,
-          audioKey: note.audioKey ?? null,
-          photoBase64: note.photoBase64 ?? null,
-          voiceUri: localVoiceUri,
-          updatedAt: note.updatedAt ?? Date.now(),
-        });
-        notesUpdated = true;
-      }
-    }
-  } catch {
-    // Non-fatal on weak signal
-  }
-
-  // Pull overridable Comfort & Pretend Call voice clips into local offline storage
-  try {
-    const comfortVoices = await rtdbGetWithTimeout<
+    >(ROOM_PATHS.scheduledRoot, SNAPSHOT_TIMEOUT_MS),
+    rtdbGetWithTimeout<
       Record<
         string,
         {
@@ -824,42 +773,116 @@ export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> 
           updatedAt?: number;
         }
       >
-    >(ROOM_PATHS.comfortVoicesRoot, SNAPSHOT_TIMEOUT_MS);
+    >(ROOM_PATHS.comfortVoicesRoot, SNAPSHOT_TIMEOUT_MS),
+    rtdbGetWithTimeout<DoodlePacket>(ROOM_PATHS.canvasLatest, SNAPSHOT_TIMEOUT_MS),
+  ]);
 
-    if (comfortVoices && typeof comfortVoices === 'object') {
-      for (const [audioKey, clip] of Object.entries(comfortVoices)) {
-        if (!clip || typeof clip.voiceBase64 !== 'string' || clip.voiceBase64.length === 0) {
-          continue;
-        }
-        const remoteUpdatedAt = typeof clip.updatedAt === 'number' ? clip.updatedAt : Date.now();
-        const existing = await getCachedComfortVoice(audioKey);
-        const existingFile = getExistingVoiceNoteUri(`comfort_${audioKey}`);
-        if (existing && existingFile && remoteUpdatedAt <= existing.updated_at) {
-          continue;
-        }
-        try {
-          const localUri = saveBase64VoiceToLocal(clip.voiceBase64, `comfort_${audioKey}`);
-          await upsertComfortVoiceCache({
-            audioKey,
-            voiceUri: localUri,
-            durationSec: typeof clip.durationSec === 'number' ? clip.durationSec : 0,
-            updatedAt: remoteUpdatedAt,
-          });
-          notesUpdated = true;
-        } catch {
-          // Non-fatal if a single clip fails to decode
-        }
+  if (liveNotesRes.status === 'fulfilled' && liveNotesRes.value && typeof liveNotesRes.value === 'object') {
+    for (const [dateKey, slotsObj] of Object.entries(liveNotesRes.value)) {
+      if (!slotsObj || typeof slotsObj !== 'object') continue;
+      for (const [slot, note] of Object.entries(slotsObj)) {
+        if (!note || typeof note.title !== 'string' || typeof note.body !== 'string') continue;
+        const remoteUpdatedAt = typeof note.updatedAt === 'number' ? note.updatedAt : Date.now();
+        const existing = await getCachedLiveNote(dateKey, slot);
+        if (existing && remoteUpdatedAt <= existing.updated_at) continue;
+        await upsertLiveNoteCache({
+          dateKey,
+          slot,
+          title: note.title,
+          body: note.body,
+          audioKey: note.audioKey ?? null,
+          updatedAt: remoteUpdatedAt,
+        });
+        notesUpdated = true;
       }
     }
-  } catch {
-    // Non-fatal on weak signal
   }
 
-  try {
-    const canvas = await rtdbGetWithTimeout<DoodlePacket>(
-      ROOM_PATHS.canvasLatest,
-      SNAPSHOT_TIMEOUT_MS
-    );
+  // Pull scheduled date+slot notes including missed past days for Keepsake Archive
+  if (scheduledRes.status === 'fulfilled' && scheduledRes.value && typeof scheduledRes.value === 'object') {
+    for (const [compoundKey, note] of Object.entries(scheduledRes.value)) {
+      if (!note || typeof note.title !== 'string' || typeof note.body !== 'string') continue;
+      const sepIdx = compoundKey.indexOf('_');
+      const dateKey =
+        typeof note.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(note.dateKey)
+          ? note.dateKey
+          : sepIdx > 0
+            ? compoundKey.slice(0, sepIdx)
+            : '';
+      const slot =
+        typeof note.slot === 'string' && note.slot.length > 0
+          ? note.slot
+          : sepIdx > 0
+            ? compoundKey.slice(sepIdx + 1)
+            : '';
+      if (!dateKey || !slot) continue;
+
+      const remoteUpdatedAt = typeof note.updatedAt === 'number' ? note.updatedAt : Date.now();
+      const existing = await getCachedLiveNote(dateKey, slot);
+      const hasRemoteVoice = typeof note.voiceBase64 === 'string' && note.voiceBase64.length > 0;
+      const voiceId = `sched_${dateKey}_${slot}`;
+      const existingVoiceUri = hasRemoteVoice ? getExistingVoiceNoteUri(voiceId) : null;
+      const isNewer = !existing || remoteUpdatedAt > existing.updated_at;
+      const missingVoiceFile = hasRemoteVoice && !existingVoiceUri;
+
+      if (!isNewer && !missingVoiceFile) continue;
+
+      let localVoiceUri: string | null = existingVoiceUri;
+      if (hasRemoteVoice && (isNewer || !existingVoiceUri)) {
+        try {
+          localVoiceUri = saveBase64VoiceToLocal(note.voiceBase64 as string, voiceId);
+        } catch {
+          localVoiceUri = existingVoiceUri;
+        }
+      }
+
+      await upsertLiveNoteCache({
+        dateKey,
+        slot,
+        title: note.title,
+        body: note.body,
+        audioKey: note.audioKey ?? null,
+        photoBase64: note.photoBase64 ?? null,
+        voiceUri: localVoiceUri,
+        updatedAt: remoteUpdatedAt,
+      });
+      notesUpdated = true;
+    }
+  }
+
+  // Pull overridable Comfort & Pretend Call voice clips into local offline storage
+  if (
+    comfortVoicesRes.status === 'fulfilled' &&
+    comfortVoicesRes.value &&
+    typeof comfortVoicesRes.value === 'object'
+  ) {
+    for (const [audioKey, clip] of Object.entries(comfortVoicesRes.value)) {
+      if (!clip || typeof clip.voiceBase64 !== 'string' || clip.voiceBase64.length === 0) {
+        continue;
+      }
+      const remoteUpdatedAt = typeof clip.updatedAt === 'number' ? clip.updatedAt : Date.now();
+      const existing = await getCachedComfortVoice(audioKey);
+      const existingFile = getExistingVoiceNoteUri(`comfort_${audioKey}`);
+      if (existing && existingFile && remoteUpdatedAt <= existing.updated_at) {
+        continue;
+      }
+      try {
+        const localUri = saveBase64VoiceToLocal(clip.voiceBase64, `comfort_${audioKey}`);
+        await upsertComfortVoiceCache({
+          audioKey,
+          voiceUri: localUri,
+          durationSec: typeof clip.durationSec === 'number' ? clip.durationSec : 0,
+          updatedAt: remoteUpdatedAt,
+        });
+        notesUpdated = true;
+      } catch {
+        // Non-fatal if a single clip fails to decode
+      }
+    }
+  }
+
+  if (canvasRes.status === 'fulfilled') {
+    const canvas = canvasRes.value;
     if (
       canvas &&
       (Array.isArray(canvas.strokes) ||
@@ -877,14 +900,12 @@ export async function pullRemoteSnapshots(): Promise<{ notesUpdated: boolean }> 
         updatedAt: canvas.updatedAt ?? Date.now(),
       });
     }
-  } catch {
-    // Non-fatal on weak signal
   }
 
   return { notesUpdated };
 }
 
-async function runFlushInternal(): Promise<OutboxFlushResult> {
+async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promise<OutboxFlushResult> {
   const result: OutboxFlushResult = {
     skipped: false,
     lane1Sent: 0,
@@ -932,9 +953,11 @@ async function runFlushInternal(): Promise<OutboxFlushResult> {
       }
     }
 
-    const snap = await pullRemoteSnapshots();
-    if (snap.notesUpdated) {
-      void syncRollingNotifications().catch(() => {});
+    if (shouldPull) {
+      const snap = await pullRemoteSnapshots(forcePull);
+      if (snap.notesUpdated) {
+        void syncRollingNotifications().catch(() => {});
+      }
     }
 
     const remaining = await getPendingOutboxCounts();
@@ -967,12 +990,28 @@ async function runFlushInternal(): Promise<OutboxFlushResult> {
  * WorkManager background tasks never race or double-upload.
  */
 export async function flushOutbox(options?: { reason?: string }): Promise<OutboxFlushResult> {
+  const reason = options?.reason ?? '';
+  const shouldPull = !SEND_ONLY_REASONS.has(reason);
+  const forcePull = FORCE_PULL_REASONS.has(reason);
+
   if (activeFlushPromise) {
+    pendingFlush = true;
+    pendingShouldPull = pendingShouldPull || shouldPull;
+    pendingForcePull = pendingForcePull || forcePull;
     return activeFlushPromise;
   }
-  void options?.reason;
-  activeFlushPromise = runFlushInternal().finally(() => {
+
+  activeFlushPromise = runFlushInternal(shouldPull, forcePull).finally(() => {
     activeFlushPromise = null;
+    if (pendingFlush) {
+      const nextPull = pendingShouldPull;
+      const nextForce = pendingForcePull;
+      pendingFlush = false;
+      pendingShouldPull = false;
+      pendingForcePull = false;
+      const nextReason = nextForce ? 'pull_to_refresh' : nextPull ? 'app_active' : 'heart_nudge';
+      void flushOutbox({ reason: nextReason }).catch(() => {});
+    }
   });
   return activeFlushPromise;
 }

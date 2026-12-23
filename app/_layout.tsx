@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { COLORS, USER_ROLE_KEY } from '../components/theme';
 import { registerBackgroundSyncTask } from '../lib/backgroundSync';
 import { getDb, getSetting } from '../lib/db';
+import { formatLocalDateKey } from '../lib/messageEngine';
 import {
   requestNotificationPermissions,
   syncRollingNotifications,
@@ -38,6 +39,7 @@ function extractRouteFromResponse(
 
 export default function RootLayout() {
   const handledNotificationIdsRef = useRef<Set<string>>(new Set());
+  const lastAlarmSyncDateRef = useRef<string>(formatLocalDateKey(new Date()));
 
   useEffect(() => {
     let mounted = true;
@@ -65,6 +67,7 @@ export default function RootLayout() {
           void registerPushTokenForRole(role);
         }
         await syncRollingNotifications();
+        lastAlarmSyncDateRef.current = formatLocalDateKey(new Date());
         await registerBackgroundSyncTask();
         flushOutboxQuietly('cold_start');
       } catch {
@@ -81,7 +84,11 @@ export default function RootLayout() {
 
     const appStateSub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'active') {
-        void syncRollingNotifications().catch(() => {});
+        const curDate = formatLocalDateKey(new Date());
+        if (curDate !== lastAlarmSyncDateRef.current) {
+          lastAlarmSyncDateRef.current = curDate;
+          void syncRollingNotifications().catch(() => {});
+        }
         flushOutboxQuietly('app_active');
       }
     });
