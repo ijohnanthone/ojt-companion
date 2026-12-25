@@ -11,6 +11,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  HeartStickerBurstModal,
+  MyMoodTriggerPill,
+  PartnerMoodPeek,
+  useHeartBurstController,
+} from '../../components/ChibiPartnerCompanion';
 import { CARD_SHADOW, COLORS } from '../../components/theme';
 import { getPastLiveNoteCount, getSetting } from '../../lib/db';
 import {
@@ -42,6 +48,7 @@ export default function HerTodayScreen() {
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
   const [nudgeFeedback, setNudgeFeedback] = useState<string | null>(null);
+  const { burst, hideBurst, triggerSendBurst } = useHeartBurstController('her');
 
   const loadDay = useCallback(async () => {
     try {
@@ -104,6 +111,7 @@ export default function HerTodayScreen() {
 
   const handleHeartNudge = useCallback(async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerSendBurst();
     try {
       await queueHeartNudge('her', 'Thinking of you right now');
       setNudgeFeedback('Heart nudge tucked safely to send ♡');
@@ -113,7 +121,7 @@ export default function HerTodayScreen() {
     } catch {
       setNudgeFeedback('Could not save nudge right now.');
     }
-  }, []);
+  }, [triggerSendBurst]);
 
   const progress = todayKey ? getOjtProgress(todayKey) : null;
   const progressTitle =
@@ -155,40 +163,40 @@ export default function HerTodayScreen() {
           />
         }
       >
-        <View style={[styles.countdownCard, CARD_SHADOW]}>
-          <View style={styles.countdownTop}>
-            <Text style={styles.countdownDate}>{todayKey || 'Today'}</Text>
-            <View style={styles.statusPill}>
-              <View style={[styles.statusDot, { backgroundColor: statusTone }]} />
-              <Text style={styles.statusText}>{syncStatus}</Text>
+        <View style={styles.heroOuter}>
+          <PartnerMoodPeek viewerRole="her" />
+          <View style={[styles.countdownCard, CARD_SHADOW]}>
+            <View style={styles.countdownTop}>
+              <Text style={styles.countdownDate}>{todayKey || 'Today'}</Text>
             </View>
-          </View>
-          <Text style={styles.countdownTitle}>{progressTitle}</Text>
-          {progressSubtitle ? <Text style={styles.countdownSub}>{progressSubtitle}</Text> : null}
-          {progress && progress.phase === 'active' ? (
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${Math.max(4, Math.min(100, (progress.dayNumber / progress.totalDays) * 100))}%`,
-                  },
-                ]}
-              />
+            <Text style={styles.countdownTitle}>{progressTitle}</Text>
+            {progressSubtitle ? <Text style={styles.countdownSub}>{progressSubtitle}</Text> : null}
+            {progress && progress.phase === 'active' ? (
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.max(4, Math.min(100, (progress.dayNumber / progress.totalDays) * 100))}%`,
+                    },
+                  ]}
+                />
+              </View>
+            ) : null}
+            <View style={styles.heroActionRow}>
+              <Pressable
+                onPress={() => {
+                  void handleHeartNudge();
+                }}
+                style={({ pressed }) => [styles.nudgeBtn, pressed && styles.nudgeBtnPressed]}
+              >
+                <Text style={styles.nudgeBtnHeart}>♡</Text>
+                <Text style={styles.nudgeBtnText}>
+                  {nudgeFeedback ? 'Heart sent ♡' : 'Send Heart'}
+                </Text>
+              </Pressable>
+              <MyMoodTriggerPill viewerRole="her" />
             </View>
-          ) : null}
-          <View style={styles.heroActionRow}>
-            <Pressable
-              onPress={() => {
-                void handleHeartNudge();
-              }}
-              style={({ pressed }) => [styles.nudgeBtn, pressed && styles.nudgeBtnPressed]}
-            >
-              <Text style={styles.nudgeBtnHeart}>♡</Text>
-              <Text style={styles.nudgeBtnText}>
-                {nudgeFeedback ? 'Heart sent ♡' : 'Send Heart Nudge'}
-              </Text>
-            </Pressable>
           </View>
         </View>
 
@@ -351,6 +359,7 @@ export default function HerTodayScreen() {
           <Text style={styles.slotArrow}>Open →</Text>
         </Pressable>
       </ScrollView>
+      <HeartStickerBurstModal burst={burst} onClose={hideBurst} />
     </SafeAreaView>
   );
 }
@@ -365,6 +374,10 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 18,
   },
+  heroOuter: {
+    position: 'relative',
+    paddingTop: 48,
+  },
   countdownCard: {
     backgroundColor: COLORS.blush,
     borderRadius: 22,
@@ -378,6 +391,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    paddingRight: 112,
   },
   countdownDate: {
     fontSize: 12,
@@ -433,6 +447,9 @@ const styles = StyleSheet.create({
   },
   heroActionRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 4,
   },
   sealedCard: {

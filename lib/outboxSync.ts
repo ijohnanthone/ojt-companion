@@ -10,6 +10,7 @@ import {
   markOutboxItemFailed,
   markOutboxItemSent,
   OutboxItemRow,
+  setSetting,
   updateJournalSyncFlags,
   upsertCanvasCache,
   upsertComfortVoiceCache,
@@ -38,6 +39,10 @@ export const LANE2_TIMEOUT_MS = 60_000;
 export const SNAPSHOT_TIMEOUT_MS = 15_000;
 export const RETRY_DELAY_MS = 8_000;
 export const WIFI_ONLY_PHOTOS_KEY = 'wifi_only_photos';
+
+export type AvatarMood = 'happy' | 'miss' | 'tired' | 'sad' | 'upset' | 'angry';
+export const VALID_AVATAR_MOODS: AvatarMood[] = ['happy', 'miss', 'tired', 'sad', 'upset', 'angry'];
+export const AVATAR_MOOD_KEY = (role: 'me' | 'her') => `avatar_mood_${role}`;
 
 export type DoodleStroke = {
   color: string;
@@ -186,6 +191,7 @@ export type OutboxFlushResult = {
 
 const SEND_ONLY_REASONS = new Set([
   'heart_nudge',
+  'avatar_mood',
   'doodle',
   'scheduled_note',
   'comfort_voice',
@@ -301,6 +307,23 @@ export async function queueHeartNudge(
   await refreshPendingCounts('Saved safely on your phone');
   flushOutboxQuietly('heart_nudge');
   return payload;
+}
+
+export async function queueAvatarMood(
+  role: 'me' | 'her',
+  mood: AvatarMood
+): Promise<void> {
+  const updatedAt = Date.now();
+  await setSetting(AVATAR_MOOD_KEY(role), mood);
+  await enqueueOutboxItem({
+    id: `mood:${role}`,
+    lane: 1,
+    kind: 'avatar_mood',
+    refPath: ROOM_PATHS.mood(role),
+    payloadJson: JSON.stringify({ role, mood, updatedAt }),
+    createdAt: updatedAt,
+  });
+  flushOutboxQuietly('avatar_mood');
 }
 
 export async function queueDoodlePacket(packet: DoodlePacket): Promise<DoodlePacket> {
@@ -546,6 +569,10 @@ function truncatePreview(text: string, maxLen = 90): string {
 }
 
 function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): void {
+  if (kind === 'avatar_mood') {
+    return;
+  }
+
   if (kind === 'heart_nudge') {
     const sender = parsed.sender === 'me' ? 'me' : 'her';
     const note = typeof parsed.note === 'string' ? parsed.note : 'Thinking of you ♡';
@@ -760,7 +787,7 @@ export async function pullRemoteSnapshots(
   lastSnapshotPullAt = now;
   let notesUpdated = false;
 
-  const [liveNotesRes, scheduledRes, comfortVoicesRes, canvasRes, journalMetaRes] = await Promise.allSettled([
+  const [liveNotesRes, scheduledRes, comfortVoicesRes, canvasRes, journalMetaRes, moodsRes] = await Promise.allSettled([
     rtdbGetWithTimeout<
       Record<
         string,
@@ -797,6 +824,10 @@ export async function pullRemoteSnapshots(
     rtdbGetWithTimeout<DoodlePacket>(ROOM_PATHS.canvasLatest, SNAPSHOT_TIMEOUT_MS),
     rtdbGetWithTimeout<Record<string, JournalMetaPayload>>(
       ROOM_PATHS.journalMetaRoot,
+      SNAPSHOT_TIMEOUT_MS
+    ),
+    rtdbGetWithTimeout<Record<string, { mood?: string }>>(
+      ROOM_PATHS.moodsRoot,
       SNAPSHOT_TIMEOUT_MS
     ),
   ]);
@@ -943,6 +974,22 @@ export async function pullRemoteSnapshots(
         });
       } catch {
         // Non-fatal single item error
+      }
+    }
+  }
+
+  if (moodsRes.status === 'fulfilled' && moodsRes.value && typeof moodsRes.value === 'object') {
+    for (const roleKey of ['me', 'her'] as const) {
+      const remoteMood = moodsRes.value[roleKey]?.mood;
+      if (
+        typeof remoteMood === 'string' &&
+        (VALID_AVATAR_MOODS as string[]).includes(remoteMood)
+      ) {
+        try {
+          await setSetting(AVATAR_MOOD_KEY(roleKey), remoteMood);
+        } catch {
+          // Non-fatal
+        }
       }
     }
   }

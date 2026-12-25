@@ -29,6 +29,8 @@ const ROOT = `room/${ROOM_ID}`;
 export const ROOM_PATHS = {
   canvasLatest: `${ROOT}/canvas/latest`,
   nudgeLatest: `${ROOT}/nudges/latest`,
+  moodsRoot: `${ROOT}/moods`,
+  mood: (role: 'me' | 'her') => `${ROOT}/moods/${role}`,
   liveNotesRoot: `${ROOT}/liveNotes`,
   liveNote: (dateKey: string, slot: string) => `${ROOT}/liveNotes/${dateKey}/${slot}`,
   scheduledRoot: `${ROOT}/scheduled`,

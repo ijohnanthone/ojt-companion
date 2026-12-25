@@ -14,6 +14,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  HeartStickerBurstModal,
+  MyMoodTriggerPill,
+  PartnerMoodPeek,
+  useHeartBurstController,
+} from '../../components/ChibiPartnerCompanion';
 import { DiagnosticsModal } from '../../components/DiagnosticsModal';
 import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS, formatTimestamp } from '../../components/theme';
@@ -72,6 +78,7 @@ export default function MeLiveNoteScreen() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [nudgeFeedback, setNudgeFeedback] = useState<string | null>(null);
   const [diagVisible, setDiagVisible] = useState(false);
+  const { burst, hideBurst, triggerSendBurst } = useHeartBurstController('me');
 
   const tapCountRef = useRef(0);
   const lastTapAtRef = useRef(0);
@@ -133,6 +140,7 @@ export default function MeLiveNoteScreen() {
 
   const handleHeartNudge = useCallback(async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerSendBurst();
     try {
       await queueHeartNudge('me', 'Thinking of you & proud of you');
       setNudgeFeedback('Sent ♡');
@@ -140,7 +148,7 @@ export default function MeLiveNoteScreen() {
     } catch {
       setNudgeFeedback('Could not send');
     }
-  }, []);
+  }, [triggerSendBurst]);
 
   const handlePickPhoto = useCallback(async () => {
     try {
@@ -289,45 +297,51 @@ export default function MeLiveNoteScreen() {
             />
           }
         >
-          {/* Compact hero card with inline Heart button (7-tap Diagnostics stays here only) */}
-          <Pressable onPress={handleCountdownTap} style={[styles.heroCard, CARD_SHADOW]}>
-            <View style={styles.heroTop}>
-              <Text style={styles.heroDate}>
-                {todayKey ? `${todayKey} · ${heroHeading}` : heroHeading}
-              </Text>
-              <View style={styles.statusPill}>
-                <View style={[styles.statusDot, { backgroundColor: statusTone }]} />
-                <Text style={styles.statusText}>
-                  {syncStatus === 'Delivered'
-                    ? 'Delivered'
-                    : syncStatus === 'Sending quietly...'
-                      ? 'Sending'
-                      : 'Offline'}
+          {/* Compact hero card with SINGLE partner chibi avatar perched on top-right rim */}
+          <View style={styles.heroOuter}>
+            <PartnerMoodPeek viewerRole="me" />
+            <Pressable onPress={handleCountdownTap} style={[styles.heroCard, CARD_SHADOW]}>
+              <View style={styles.heroTop}>
+                <Text style={styles.heroDate} numberOfLines={1}>
+                  {todayKey ? `${todayKey} · ${heroHeading}` : heroHeading}
                 </Text>
               </View>
-            </View>
+              <View style={styles.statusRow}>
+                <View style={styles.statusPill}>
+                  <View style={[styles.statusDot, { backgroundColor: statusTone }]} />
+                  <Text style={styles.statusText}>
+                    {syncStatus === 'Delivered'
+                      ? 'Delivered'
+                      : syncStatus === 'Sending quietly...'
+                        ? 'Sending'
+                        : 'Offline'}
+                  </Text>
+                </View>
+                <MyMoodTriggerPill viewerRole="me" />
+              </View>
 
-            <View style={styles.heroBottom}>
-              <View style={styles.nudgeMeta}>
-                <Text style={styles.nudgeMetaLabel} numberOfLines={1}>
-                  {latestNudge
-                    ? `Latest heart · ${latestNudge.sender === 'her' ? 'From Mommy' : 'From You'} · ${formatTimestamp(latestNudge.sentAt)}`
-                    : 'Send a quick heart nudge to Mommy'}
-                </Text>
-                <Text style={styles.nudgeMetaNote} numberOfLines={1}>
-                  {latestNudge ? latestNudge.note : 'No heart nudge yet'}
-                </Text>
+              <View style={styles.heroBottom}>
+                <View style={styles.nudgeMeta}>
+                  <Text style={styles.nudgeMetaLabel} numberOfLines={1}>
+                    {latestNudge
+                      ? `Latest heart · ${latestNudge.sender === 'her' ? 'From Mommy' : 'From You'} · ${formatTimestamp(latestNudge.sentAt)}`
+                      : 'Send a quick heart nudge to Mommy'}
+                  </Text>
+                  <Text style={styles.nudgeMetaNote} numberOfLines={1}>
+                    {latestNudge ? latestNudge.note : 'No heart nudge yet'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    void handleHeartNudge();
+                  }}
+                  style={({ pressed }) => [styles.heartBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.heartBtnText}>{nudgeFeedback ?? '♡ Heart'}</Text>
+                </Pressable>
               </View>
-              <Pressable
-                onPress={() => {
-                  void handleHeartNudge();
-                }}
-                style={({ pressed }) => [styles.heartBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.heartBtnText}>{nudgeFeedback ?? '♡ Heart'}</Text>
-              </Pressable>
-            </View>
-          </Pressable>
+            </Pressable>
+          </View>
 
           {/* 2-pill segmented switcher */}
           <View style={styles.segBar}>
@@ -546,6 +560,7 @@ export default function MeLiveNoteScreen() {
           void loadToday();
         }}
       />
+      <HeartStickerBurstModal burst={burst} onClose={hideBurst} />
     </SafeAreaView>
   );
 }
@@ -563,6 +578,10 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 14,
   },
+  heroOuter: {
+    position: 'relative',
+    paddingTop: 48,
+  },
   heroCard: {
     backgroundColor: COLORS.blush,
     borderRadius: 20,
@@ -576,6 +595,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    paddingRight: 112,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
   },
   heroDate: {
     fontSize: 13,
