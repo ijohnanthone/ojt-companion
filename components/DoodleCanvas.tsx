@@ -526,8 +526,7 @@ export function DoodleCanvas({ author }: DoodleCanvasProps) {
       ) : null}
 
       <View style={styles.controlsCard}>
-        <View style={styles.controlGroup}>
-          <Text style={styles.controlLabel}>Ink & Stamps</Text>
+        <View style={styles.compactTopRow}>
           <View style={styles.swatchRow}>
             {SWATCHES.map((swatch) => {
               const selected = swatch === selectedColor;
@@ -544,13 +543,33 @@ export function DoodleCanvas({ author }: DoodleCanvasProps) {
                 />
               );
             })}
-            <Pressable
-              onPress={() => setTextMode((v) => !v)}
-              style={[styles.textToolBtn, textMode && styles.widthPillActive]}
-              accessibilityLabel="Add text label"
-            >
-              <Text style={[styles.textToolGlyph, textMode && styles.widthTextActive]}>T</Text>
-            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={() => setTextMode((v) => !v)}
+            style={[styles.textToolBtn, textMode && styles.widthPillActive]}
+            accessibilityLabel="Add text label"
+          >
+            <Text style={[styles.textToolGlyph, textMode && styles.widthTextActive]}>T</Text>
+          </Pressable>
+
+          <View style={styles.widthRow}>
+            {WIDTH_OPTIONS.map((opt) => {
+              const active = opt.value === selectedWidth;
+              const shortLabel = opt.label === 'Fine' ? 'S' : opt.label === 'Medium' ? 'M' : 'L';
+              return (
+                <Pressable
+                  key={opt.label}
+                  onPress={() => setSelectedWidth(opt.value)}
+                  style={[styles.widthPill, active && styles.widthPillActive]}
+                  accessibilityLabel={`${opt.label} brush`}
+                >
+                  <Text style={[styles.widthText, active && styles.widthTextActive]}>
+                    {shortLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -565,36 +584,6 @@ export function DoodleCanvas({ author }: DoodleCanvasProps) {
               <Text style={styles.stickerPillText}>{emoji}</Text>
             </Pressable>
           ))}
-        </View>
-
-        <View style={styles.controlGroup}>
-          <Text style={styles.controlLabel}>Brush</Text>
-          <View style={styles.widthRow}>
-            {WIDTH_OPTIONS.map((opt) => {
-              const active = opt.value === selectedWidth;
-              return (
-                <Pressable
-                  key={opt.label}
-                  onPress={() => setSelectedWidth(opt.value)}
-                  style={[styles.widthPill, active && styles.widthPillActive]}
-                >
-                  <View
-                    style={[
-                      styles.widthDot,
-                      {
-                        width: opt.value + 4,
-                        height: opt.value + 4,
-                        backgroundColor: active ? COLORS.surface : COLORS.text,
-                      },
-                    ]}
-                  />
-                  <Text style={[styles.widthText, active && styles.widthTextActive]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
         </View>
 
         <View style={styles.actionRow}>
@@ -774,41 +763,35 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 14,
-    gap: 10,
+    padding: 12,
+    gap: 8,
   },
-  controlGroup: {
-    gap: 6,
-  },
-  controlLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+  compactTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   swatchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flexWrap: 'wrap',
+    gap: 7,
   },
   swatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 2,
     borderColor: 'transparent',
   },
   swatchSelected: {
     borderColor: COLORS.text,
-    transform: [{ scale: 1.1 }],
+    transform: [{ scale: 1.08 }],
   },
   textToolBtn: {
-    marginLeft: 'auto',
-    width: 34,
-    height: 30,
-    borderRadius: 10,
+    width: 30,
+    height: 28,
+    borderRadius: 8,
     backgroundColor: COLORS.blush,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -816,7 +799,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textToolGlyph: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '800',
     color: COLORS.roseDark,
   },
@@ -824,45 +807,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 6,
   },
   stickerPill: {
     flex: 1,
     backgroundColor: COLORS.bg,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingVertical: 6,
+    paddingVertical: 5,
     alignItems: 'center',
   },
   stickerPillText: {
-    fontSize: 19,
+    fontSize: 16,
   },
   widthRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 4,
   },
   widthPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: COLORS.blush,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
     borderWidth: 1,
     borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   widthPillActive: {
     backgroundColor: COLORS.roseDark,
     borderColor: COLORS.roseDark,
   },
-  widthDot: {
-    borderRadius: 999,
-  },
   widthText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     color: COLORS.text,
   },
   widthTextActive: {

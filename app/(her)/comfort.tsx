@@ -22,6 +22,7 @@ const MOOD_BUTTONS: { key: MoodCategory; label: string; emoji: string }[] = [
 ];
 
 export default function HerComfortScreen() {
+  const [comfortTab, setComfortTab] = useState<'mood' | 'calls'>('mood');
   const [selectedMood, setSelectedMood] = useState<MoodCategory | null>(null);
   const [drawnCard, setDrawnCard] = useState<MoodCard | null>(null);
   const [holdingHand, setHoldingHand] = useState(false);
@@ -123,7 +124,28 @@ export default function HerComfortScreen() {
           </Text>
         </View>
 
-        <View style={[styles.sectionCard, CARD_SHADOW]}>
+        <View style={styles.segBar}>
+          <Pressable
+            onPress={() => setComfortTab('mood')}
+            style={[styles.segBtn, comfortTab === 'mood' && styles.segBtnActive]}
+          >
+            <Text style={[styles.segText, comfortTab === 'mood' && styles.segTextActive]}>
+              Mood &amp; Letters
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setComfortTab('calls')}
+            style={[styles.segBtn, comfortTab === 'calls' && styles.segBtnActive]}
+          >
+            <Text style={[styles.segText, comfortTab === 'calls' && styles.segTextActive]}>
+              Calls &amp; Hold Hand
+            </Text>
+          </Pressable>
+        </View>
+
+        {comfortTab === 'mood' ? (
+          <>
+            <View style={[styles.sectionCard, CARD_SHADOW]}>
           <Text style={styles.sectionTitle}>How are you feeling?</Text>
           <View style={styles.moodGrid}>
             {MOOD_BUTTONS.map((m) => {
@@ -204,7 +226,9 @@ export default function HerComfortScreen() {
             ))}
           </View>
         </View>
-
+        </>
+        ) : (
+        <>
         <View style={[styles.holdCard, CARD_SHADOW]}>
           <Text style={styles.sectionTitle}>Hold My Hand</Text>
           <Text style={styles.holdSub}>
@@ -240,6 +264,8 @@ export default function HerComfortScreen() {
             ))}
           </View>
         </View>
+        </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -272,6 +298,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textMuted,
     marginBottom: 4,
+  },
+  segBar: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.blush,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    padding: 3,
+    gap: 3,
+  },
+  segBtn: {
+    flex: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  segBtnActive: {
+    backgroundColor: COLORS.roseDark,
+  },
+  segText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
+  segTextActive: {
+    color: COLORS.surface,
   },
   sectionCard: {
     backgroundColor: COLORS.surface,

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,11 +19,13 @@ import { FullPhotoView } from '../../components/FullPhotoView';
 import { CARD_SHADOW, COLORS, formatTimestamp } from '../../components/theme';
 import { RecordedVoiceClip, VoiceNoteRecorder } from '../../components/VoiceNoteRecorder';
 import { ROOM_PATHS, subscribeRtdb } from '../../lib/firebase';
-import { MEDIA_REGISTRY } from '../../lib/mediaRegistry';
 import {
+  addDaysToDateKey,
   getEffectiveTodayKey,
   getOjtProgress,
+  OJT_START_DATE,
   SLOTS,
+  SLOT_LABELS,
   SlotType,
 } from '../../lib/messageEngine';
 import {
@@ -39,32 +41,30 @@ import {
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-const SLOT_SHORT_LABELS: Record<SlotType, string> = {
-  morning: 'Morning',
-  lunch: 'Lunch',
-  end_of_day: 'End of Day',
-  night: 'Night',
-};
-
 type PickedPhoto = {
   uri: string;
   width?: number;
   height?: number;
 };
 
+type HomeSection = 'schedule' | 'voices';
+
 export default function MeLiveNoteScreen() {
+  const [section, setSection] = useState<HomeSection>('schedule');
   const [todayKey, setTodayKey] = useState('');
   const [dateKey, setDateKey] = useState('');
   const [slot, setSlot] = useState<SlotType>('morning');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [audioKey, setAudioKey] = useState<string | null>(null);
   const [pickedPhoto, setPickedPhoto] = useState<PickedPhoto | null>(null);
   const [recordedVoice, setRecordedVoice] = useState<RecordedVoiceClip | null>(null);
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
+
   const [comfortVoiceSlot, setComfortVoiceSlot] = useState<string>(COMFORT_VOICE_SLOTS[0].key);
   const [comfortVoiceClip, setComfortVoiceClip] = useState<RecordedVoiceClip | null>(null);
   const [sendingComfortVoice, setSendingComfortVoice] = useState(false);
   const [comfortVoiceFeedback, setComfortVoiceFeedback] = useState<string | null>(null);
+
   const [latestNudge, setLatestNudge] = useState<HeartNudgePayload | null>(null);
   const [syncStatus, setSyncStatus] = useState<GentleSyncStatus>('Saved safely on your phone');
   const [refreshing, setRefreshing] = useState(false);
@@ -75,8 +75,6 @@ export default function MeLiveNoteScreen() {
 
   const tapCountRef = useRef(0);
   const lastTapAtRef = useRef(0);
-
-  const audioKeys = useMemo(() => Object.keys(MEDIA_REGISTRY), []);
 
   const loadToday = useCallback(async () => {
     try {
@@ -98,9 +96,9 @@ export default function MeLiveNoteScreen() {
     const unsubSync = subscribeSyncState((snap) => {
       setSyncStatus(snap.status);
     });
-    const unsubNudge = subscribeRtdb<HeartNudgePayload>(ROOM_PATHS.nudgeLatest, (payload) => {
-      if (payload && typeof payload.sentAt === 'number') {
-        setLatestNudge(payload);
+    const unsubNudge = subscribeRtdb<HeartNudgePayload>(ROOM_PATHS.nudgeLatest, (val) => {
+      if (val && typeof val.sentAt === 'number') {
+        setLatestNudge(val);
       }
     });
     return () => {
@@ -137,10 +135,10 @@ export default function MeLiveNoteScreen() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       await queueHeartNudge('me', 'Thinking of you & proud of you');
-      setNudgeFeedback('Heart nudge queued to send ♡');
-      setTimeout(() => setNudgeFeedback(null), 3500);
+      setNudgeFeedback('Sent ♡');
+      setTimeout(() => setNudgeFeedback(null), 2500);
     } catch {
-      setNudgeFeedback('Could not queue nudge right now.');
+      setNudgeFeedback('Could not send');
     }
   }, []);
 
@@ -188,7 +186,7 @@ export default function MeLiveNoteScreen() {
       return;
     }
     if (!title.trim() || !body.trim()) {
-      setFeedback('Please add both a title and a note body.');
+      setFeedback('Please add both a title and a message.');
       return;
     }
     setSaving(true);
@@ -197,7 +195,7 @@ export default function MeLiveNoteScreen() {
       await queueLiveNoteOverride(trimmedDate, slot, {
         title: title.trim(),
         body: body.trim(),
-        audioKey,
+        audioKey: null,
         pickedPhotoUri: pickedPhoto?.uri ?? null,
         sourceDims: pickedPhoto ? { width: pickedPhoto.width, height: pickedPhoto.height } : undefined,
         recordedVoiceUri: recordedVoice?.uri ?? null,
@@ -208,14 +206,15 @@ export default function MeLiveNoteScreen() {
       setBody('');
       setPickedPhoto(null);
       setRecordedVoice(null);
-      setFeedback(`Scheduled note saved for ${trimmedDate} (${SLOT_SHORT_LABELS[slot]}).`);
+      setShowVoiceRecorder(false);
+      setFeedback(`Scheduled for ${trimmedDate} (${SLOT_LABELS[slot]}).`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save scheduled note right now.';
       setFeedback(msg);
     } finally {
       setSaving(false);
     }
-  }, [audioKey, body, dateKey, pickedPhoto, recordedVoice, slot, title, todayKey]);
+  }, [body, dateKey, pickedPhoto, recordedVoice, slot, title, todayKey]);
 
   const handleSendComfortVoice = useCallback(async () => {
     if (!comfortVoiceClip) {
@@ -235,7 +234,7 @@ export default function MeLiveNoteScreen() {
         COMFORT_VOICE_SLOTS.find((s) => s.key === comfortVoiceSlot)?.label ?? comfortVoiceSlot;
       setComfortVoiceClip(null);
       setComfortVoiceFeedback(
-        `Saved & queued "${slotLabel}" — it will replace the previous clip and download to her phone when she has signal.`
+        `Saved "${slotLabel}" — replaces the previous clip once she has signal.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save voice clip right now.';
@@ -246,11 +245,11 @@ export default function MeLiveNoteScreen() {
   }, [comfortVoiceClip, comfortVoiceSlot]);
 
   const progress = todayKey ? getOjtProgress(todayKey) : null;
-  const progressTitle =
+  const heroHeading =
     progress?.phase === 'before'
-      ? `${progress.daysLeft} day${progress.daysLeft === 1 ? '' : 's'} until Day 1`
+      ? `${progress.daysLeft} day${progress.daysLeft === 1 ? '' : 's'} to Day 1`
       : progress?.phase === 'after'
-        ? 'OJT journey completed'
+        ? 'OJT complete'
         : progress
           ? `Day ${progress.dayNumber} of ${progress.totalDays}`
           : 'Loading...';
@@ -261,6 +260,14 @@ export default function MeLiveNoteScreen() {
       : syncStatus === 'Sending quietly...'
         ? COLORS.amber
         : COLORS.roseDark;
+
+  const quickDates = todayKey
+    ? [
+        { label: 'Today', value: todayKey },
+        { label: 'Tomorrow', value: addDaysToDateKey(todayKey, 1) },
+        { label: 'Day 1 · Jan 7', value: OJT_START_DATE },
+      ]
+    : [{ label: 'Day 1 · Jan 7', value: OJT_START_DATE }];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -282,240 +289,253 @@ export default function MeLiveNoteScreen() {
             />
           }
         >
-          <Pressable onPress={handleCountdownTap} style={[styles.countdownCard, CARD_SHADOW]}>
-            <View style={styles.countdownTop}>
-              <Text style={styles.countdownDate}>{todayKey || 'Today'}</Text>
+          {/* Compact hero card with inline Heart button (7-tap Diagnostics stays here only) */}
+          <Pressable onPress={handleCountdownTap} style={[styles.heroCard, CARD_SHADOW]}>
+            <View style={styles.heroTop}>
+              <Text style={styles.heroDate}>
+                {todayKey ? `${todayKey} · ${heroHeading}` : heroHeading}
+              </Text>
               <View style={styles.statusPill}>
                 <View style={[styles.statusDot, { backgroundColor: statusTone }]} />
-                <Text style={styles.statusText}>{syncStatus}</Text>
+                <Text style={styles.statusText}>
+                  {syncStatus === 'Delivered'
+                    ? 'Delivered'
+                    : syncStatus === 'Sending quietly...'
+                      ? 'Sending'
+                      : 'Offline'}
+                </Text>
               </View>
             </View>
-            <Text style={styles.countdownTitle}>{progressTitle}</Text>
-            <Text style={styles.countdownSub}>Companion View · Live Notes & Nudges</Text>
+
+            <View style={styles.heroBottom}>
+              <View style={styles.nudgeMeta}>
+                <Text style={styles.nudgeMetaLabel} numberOfLines={1}>
+                  {latestNudge
+                    ? `Latest heart · ${latestNudge.sender === 'her' ? 'From Mommy' : 'From You'} · ${formatTimestamp(latestNudge.sentAt)}`
+                    : 'Send a quick heart nudge to Mommy'}
+                </Text>
+                <Text style={styles.nudgeMetaNote} numberOfLines={1}>
+                  {latestNudge ? latestNudge.note : 'No heart nudge yet'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  void handleHeartNudge();
+                }}
+                style={({ pressed }) => [styles.heartBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.heartBtnText}>{nudgeFeedback ?? '♡ Heart'}</Text>
+              </Pressable>
+            </View>
           </Pressable>
 
-          <View style={[styles.card, CARD_SHADOW]}>
-            <Text style={styles.sectionTitle}>Heart Nudge</Text>
-            {latestNudge ? (
-              <View style={styles.incomingBox}>
-                <Text style={styles.incomingLabel}>
-                  Latest nudge · From {latestNudge.sender === 'her' ? 'Her ♡' : 'You'}
-                </Text>
-                <Text style={styles.incomingNote}>{latestNudge.note}</Text>
-                <Text style={styles.incomingTime}>{formatTimestamp(latestNudge.sentAt)}</Text>
-              </View>
-            ) : (
-              <Text style={styles.hintText}>No heart nudge received yet.</Text>
-            )}
+          {/* 2-pill segmented switcher */}
+          <View style={styles.segBar}>
             <Pressable
-              onPress={() => {
-                void handleHeartNudge();
-              }}
-              style={({ pressed }) => [styles.nudgeBtn, pressed && styles.pressed]}
+              onPress={() => setSection('schedule')}
+              style={[styles.segBtn, section === 'schedule' && styles.segBtnActive]}
             >
-              <Text style={styles.nudgeBtnText}>♡ Send Heart Nudge</Text>
+              <Text style={[styles.segText, section === 'schedule' && styles.segTextActive]}>
+                Schedule Note
+              </Text>
             </Pressable>
-            {nudgeFeedback ? <Text style={styles.successText}>{nudgeFeedback}</Text> : null}
+            <Pressable
+              onPress={() => setSection('voices')}
+              style={[styles.segBtn, section === 'voices' && styles.segBtnActive]}
+            >
+              <Text style={[styles.segText, section === 'voices' && styles.segTextActive]}>
+                Voice Clips
+              </Text>
+            </Pressable>
           </View>
 
-          <View style={[styles.card, CARD_SHADOW]}>
-            <Text style={styles.sectionTitle}>Schedule Note (Date + Slot)</Text>
-            <Text style={styles.hintText}>
-              Overrides that date & slot offline once her phone syncs. Photos auto-compress under 150 KB.
-            </Text>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-              <TextInput
-                value={dateKey}
-                onChangeText={setDateKey}
-                placeholder="2027-01-07"
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.input}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Slot</Text>
-              <View style={styles.pillRow}>
-                {SLOTS.map((s) => {
-                  const active = s === slot;
-                  return (
-                    <Pressable
-                      key={s}
-                      onPress={() => setSlot(s)}
-                      style={[styles.slotPill, active && styles.slotPillActive]}
-                    >
-                      <Text style={[styles.slotPillText, active && styles.slotPillTextActive]}>
-                        {SLOT_SHORT_LABELS[s]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Title</Text>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="A sweet headline for her"
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Body</Text>
-              <TextInput
-                value={body}
-                onChangeText={setBody}
-                placeholder="Write a note straight from your heart..."
-                placeholderTextColor={COLORS.textMuted}
-                multiline
-                textAlignVertical="top"
-                style={[styles.input, styles.textArea]}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Optional Voice Clip</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.audioRow}
-              >
-                <Pressable
-                  onPress={() => setAudioKey(null)}
-                  style={[styles.audioPill, audioKey === null && styles.slotPillActive]}
-                >
-                  <Text
-                    style={[styles.audioPillText, audioKey === null && styles.slotPillTextActive]}
-                  >
-                    None
-                  </Text>
-                </Pressable>
-                {audioKeys.map((key) => {
-                  const active = audioKey === key;
-                  return (
-                    <Pressable
-                      key={key}
-                      onPress={() => setAudioKey(key)}
-                      style={[styles.audioPill, active && styles.slotPillActive]}
-                    >
-                      <Text style={[styles.audioPillText, active && styles.slotPillTextActive]}>
-                        {MEDIA_REGISTRY[key].label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Optional Photo Attachment</Text>
-              {pickedPhoto ? (
-                <View style={styles.photoPreviewWrap}>
-                  <FullPhotoView uri={pickedPhoto.uri} maxHeight={320} borderRadius={14} />
-                  <Pressable
-                    onPress={() => setPickedPhoto(null)}
-                    style={styles.removePhotoBtn}
-                  >
-                    <Text style={styles.removePhotoText}>Remove photo</Text>
-                  </Pressable>
+          {section === 'schedule' ? (
+            <View style={[styles.card, CARD_SHADOW]}>
+              <View style={styles.field}>
+                <Text style={styles.label}>Date</Text>
+                <TextInput
+                  value={dateKey}
+                  onChangeText={setDateKey}
+                  placeholder="2027-01-07"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <View style={styles.pillRow}>
+                  {quickDates.map((item) => {
+                    const active = dateKey.trim() === item.value;
+                    return (
+                      <Pressable
+                        key={item.label}
+                        onPress={() => setDateKey(item.value)}
+                        style={[styles.chip, active && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              ) : (
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Time Slot</Text>
+                <View style={styles.slotGrid}>
+                  {SLOTS.map((s) => {
+                    const active = s === slot;
+                    return (
+                      <Pressable
+                        key={s}
+                        onPress={() => setSlot(s)}
+                        style={[styles.slotPill, active && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {SLOT_LABELS[s]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Title</Text>
+                <TextInput
+                  value={title}
+                  onChangeText={setTitle}
+                  placeholder="A sweet headline for Mommy..."
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Message</Text>
+                <TextInput
+                  value={body}
+                  onChangeText={setBody}
+                  placeholder="Write a note straight from your heart..."
+                  placeholderTextColor={COLORS.textMuted}
+                  multiline
+                  textAlignVertical="top"
+                  style={[styles.input, styles.textArea]}
+                />
+              </View>
+
+              <View style={styles.attachRow}>
                 <Pressable
                   onPress={() => {
                     void handlePickPhoto();
                   }}
-                  style={styles.attachBtn}
+                  style={[styles.attachHalfBtn, pickedPhoto && styles.attachHalfActive]}
                 >
-                  <Text style={styles.attachBtnText}>+ Attach Photo (Auto-compressed)</Text>
+                  <Text style={styles.attachHalfText}>
+                    {pickedPhoto ? '📷 Photo ready' : '📷 Add Photo'}
+                  </Text>
                 </Pressable>
-              )}
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Optional Voice Message (Auto-compressed)</Text>
-              <VoiceNoteRecorder value={recordedVoice} onChange={setRecordedVoice} />
-            </View>
-
-            {feedback ? <Text style={styles.successText}>{feedback}</Text> : null}
-
-            <Pressable
-              onPress={() => {
-                void handleSaveLiveNote();
-              }}
-              disabled={saving}
-              style={({ pressed }) => [
-                styles.saveBtn,
-                saving && styles.btnDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Schedule Note'}</Text>
-            </Pressable>
-          </View>
-
-          <View style={[styles.card, CARD_SHADOW]}>
-            <Text style={styles.sectionTitle}>Comfort & Pretend Call Voice Clips</Text>
-            <Text style={styles.hintText}>
-              Record a clip (up to 45s) for Hold My Hand, Pretend Calls, or Open When Miss Me.
-              Sending again replaces the previous recording automatically once she has signal.
-            </Text>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Voice Clip Slot</Text>
-              <View style={styles.pillRow}>
-                {COMFORT_VOICE_SLOTS.map((item) => {
-                  const active = comfortVoiceSlot === item.key;
-                  return (
-                    <Pressable
-                      key={item.key}
-                      onPress={() => {
-                        setComfortVoiceSlot(item.key);
-                        setComfortVoiceFeedback(null);
-                      }}
-                      style={[styles.slotPill, active && styles.slotPillActive]}
-                    >
-                      <Text style={[styles.slotPillText, active && styles.slotPillTextActive]}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                <Pressable
+                  onPress={() => setShowVoiceRecorder((v) => !v)}
+                  style={[
+                    styles.attachHalfBtn,
+                    (showVoiceRecorder || recordedVoice) && styles.attachHalfActive,
+                  ]}
+                >
+                  <Text style={styles.attachHalfText}>
+                    {recordedVoice ? '🎙 Voice ready' : '🎙 Record Voice'}
+                  </Text>
+                </Pressable>
               </View>
+
+              {pickedPhoto ? (
+                <View style={styles.previewWrap}>
+                  <FullPhotoView uri={pickedPhoto.uri} maxHeight={260} borderRadius={14} />
+                  <Pressable onPress={() => setPickedPhoto(null)} style={styles.removeChip}>
+                    <Text style={styles.removeChipText}>Remove photo</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {showVoiceRecorder || recordedVoice ? (
+                <VoiceNoteRecorder
+                  value={recordedVoice}
+                  onChange={(clip) => {
+                    setRecordedVoice(clip);
+                    if (!clip) setShowVoiceRecorder(false);
+                  }}
+                />
+              ) : null}
+
+              {feedback ? <Text style={styles.feedbackText}>{feedback}</Text> : null}
+
+              <Pressable
+                onPress={() => {
+                  void handleSaveLiveNote();
+                }}
+                disabled={saving}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  saving && styles.btnDisabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Schedule Note'}</Text>
+              </Pressable>
             </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Record Clip (Auto-compressed)</Text>
-              <VoiceNoteRecorder value={comfortVoiceClip} onChange={setComfortVoiceClip} />
-            </View>
-
-            {comfortVoiceFeedback ? (
-              <Text style={styles.successText}>{comfortVoiceFeedback}</Text>
-            ) : null}
-
-            <Pressable
-              onPress={() => {
-                void handleSendComfortVoice();
-              }}
-              disabled={sendingComfortVoice}
-              style={({ pressed }) => [
-                styles.saveBtn,
-                sendingComfortVoice && styles.btnDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.saveBtnText}>
-                {sendingComfortVoice ? 'Sending...' : 'Send & Replace Voice Clip'}
+          ) : (
+            <View style={[styles.card, CARD_SHADOW]}>
+              <Text style={styles.hintText}>
+                Record a clip (up to 45s) for Hold My Hand, Pretend Calls, or Open When Miss Me.
+                Sending again replaces the previous recording once she has signal.
               </Text>
-            </Pressable>
-          </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Voice Clip Slot</Text>
+                <View style={styles.slotGrid}>
+                  {COMFORT_VOICE_SLOTS.map((item) => {
+                    const active = comfortVoiceSlot === item.key;
+                    return (
+                      <Pressable
+                        key={item.key}
+                        onPress={() => {
+                          setComfortVoiceSlot(item.key);
+                          setComfortVoiceFeedback(null);
+                        }}
+                        style={[styles.slotPill, active && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <VoiceNoteRecorder value={comfortVoiceClip} onChange={setComfortVoiceClip} />
+
+              {comfortVoiceFeedback ? (
+                <Text style={styles.feedbackText}>{comfortVoiceFeedback}</Text>
+              ) : null}
+
+              <Pressable
+                onPress={() => {
+                  void handleSendComfortVoice();
+                }}
+                disabled={sendingComfortVoice}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  sendingComfortVoice && styles.btnDisabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.saveBtnText}>
+                  {sendingComfortVoice ? 'Sending...' : 'Send & Replace Voice Clip'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -539,26 +559,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 36,
-    gap: 16,
+    padding: 18,
+    paddingBottom: 32,
+    gap: 14,
   },
-  countdownCard: {
+  heroCard: {
     backgroundColor: COLORS.blush,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 18,
-    gap: 6,
+    padding: 16,
+    gap: 10,
   },
-  countdownTop: {
+  heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  countdownDate: {
-    fontSize: 12,
+  heroDate: {
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.roseDark,
     fontVariant: ['tabular-nums'],
@@ -571,7 +591,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 999,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 4,
   },
   statusDot: {
@@ -581,17 +601,65 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 11,
+    fontWeight: '600',
     color: COLORS.textMuted,
-    fontWeight: '500',
   },
-  countdownTitle: {
-    fontSize: 24,
-    fontWeight: '700',
+  heroBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  nudgeMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  nudgeMetaLabel: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  nudgeMetaNote: {
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.text,
   },
-  countdownSub: {
+  heartBtn: {
+    backgroundColor: COLORS.roseDark,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  heartBtnText: {
     fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.surface,
+  },
+  segBar: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.blush,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    padding: 3,
+    gap: 3,
+  },
+  segBtn: {
+    flex: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  segBtnActive: {
+    backgroundColor: COLORS.roseDark,
+  },
+  segText: {
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.textMuted,
+  },
+  segTextActive: {
+    color: COLORS.surface,
   },
   card: {
     backgroundColor: COLORS.surface,
@@ -601,135 +669,100 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
   hintText: {
     fontSize: 13,
     color: COLORS.textMuted,
     lineHeight: 19,
   },
-  incomingBox: {
-    backgroundColor: COLORS.bg,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 12,
-    gap: 3,
-  },
-  incomingLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.roseDark,
-  },
-  incomingNote: {
-    fontSize: 14,
-    color: COLORS.text,
-  },
-  incomingTime: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-  nudgeBtn: {
-    backgroundColor: COLORS.roseDark,
-    borderRadius: 999,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  nudgeBtnText: {
-    color: COLORS.surface,
-    fontSize: 14,
-    fontWeight: '700',
-  },
   field: {
     gap: 6,
   },
   label: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   input: {
-    backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    paddingHorizontal: 13,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     color: COLORS.text,
   },
   textArea: {
-    minHeight: 100,
-    lineHeight: 20,
+    minHeight: 90,
   },
   pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  chip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.blush,
+  },
+  slotGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   slotPill: {
-    minWidth: '47%',
-    flexGrow: 1,
-    backgroundColor: COLORS.blush,
+    width: '48%',
+    paddingVertical: 9,
+    paddingHorizontal: 10,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
+    backgroundColor: COLORS.blush,
     alignItems: 'center',
   },
-  slotPillActive: {
+  chipActive: {
     backgroundColor: COLORS.roseDark,
     borderColor: COLORS.roseDark,
   },
-  slotPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  slotPillTextActive: {
-    color: COLORS.surface,
-  },
-  audioRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  audioPill: {
-    backgroundColor: COLORS.blush,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  audioPillText: {
+  chipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.text,
+    color: COLORS.roseDark,
   },
-  attachBtn: {
-    backgroundColor: COLORS.blush,
+  chipTextActive: {
+    color: COLORS.surface,
+  },
+  attachRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  attachHalfBtn: {
+    flex: 1,
+    paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderStyle: 'dashed',
-    paddingVertical: 12,
+    backgroundColor: COLORS.blush,
     alignItems: 'center',
   },
-  attachBtnText: {
+  attachHalfActive: {
+    borderColor: COLORS.roseDark,
+    backgroundColor: '#F7D9D7',
+  },
+  attachHalfText: {
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.roseDark,
   },
-  photoPreviewWrap: {
-    gap: 8,
+  previewWrap: {
+    gap: 6,
   },
-  removePhotoBtn: {
+  removeChip: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -738,10 +771,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  removePhotoText: {
+  removeChipText: {
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.roseDark,
+  },
+  feedbackText: {
+    fontSize: 13,
+    color: COLORS.sage,
+    fontWeight: '600',
   },
   saveBtn: {
     backgroundColor: COLORS.roseDark,
@@ -754,14 +792,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-  successText: {
-    fontSize: 12,
-    color: COLORS.sage,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   btnDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   pressed: {
     opacity: 0.85,

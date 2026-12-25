@@ -32,7 +32,7 @@ export default function MeTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Live Note',
+          title: 'Home',
           tabBarIcon: ({ color }) => <TabGlyph symbol="♡" color={color} />,
         }}
       />
@@ -46,7 +46,7 @@ export default function MeTabsLayout() {
       <Tabs.Screen
         name="inbox"
         options={{
-          title: 'Her Notes',
+          title: 'Our Chat',
           tabBarIcon: ({ color }) => <TabGlyph symbol="✉" color={color} />,
         }}
       />

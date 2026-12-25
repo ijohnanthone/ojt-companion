@@ -53,7 +53,7 @@ export default function HerTabsLayout() {
       <Tabs.Screen
         name="writeback"
         options={{
-          title: 'Write Back',
+          title: 'Our Chat',
           tabBarIcon: ({ color }) => <TabGlyph symbol="✉" color={color} />,
         }}
       />

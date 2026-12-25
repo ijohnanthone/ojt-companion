@@ -14,6 +14,7 @@ import {
   upsertCanvasCache,
   upsertComfortVoiceCache,
   upsertLiveNoteCache,
+  upsertRemoteJournalMeta,
 } from './db';
 import {
   isFirebaseConfigured,
@@ -83,6 +84,7 @@ export type HeartNudgePayload = {
 export type JournalMetaPayload = {
   id: string;
   dateKey: string;
+  sender?: 'me' | 'her';
   mood: string | null;
   text: string;
   hasPhoto: boolean;
@@ -409,6 +411,7 @@ export async function queueLiveNoteOverride(
 
 export async function saveAndQueueJournalEntry(input: {
   dateKey: string;
+  sender?: 'me' | 'her';
   mood?: string | null;
   text: string;
   pickedPhotoUri?: string | null;
@@ -416,6 +419,7 @@ export async function saveAndQueueJournalEntry(input: {
   voiceDurationSec?: number;
 }): Promise<{ id: string; photoUri: string | null; voiceUri: string | null }> {
   const id = makeId('journal');
+  const sender = input.sender === 'me' ? 'me' : 'her';
   const createdAt = Date.now();
   let permanentPhotoUri: string | null = null;
   let permanentVoiceUri: string | null = null;
@@ -440,10 +444,12 @@ export async function saveAndQueueJournalEntry(input: {
   await insertJournalEntry({
     id,
     dateKey: input.dateKey,
+    sender,
     mood: input.mood ?? null,
     text: input.text.trim(),
     photoUri: permanentPhotoUri,
     voiceUri: permanentVoiceUri,
+    voiceDurationSec,
     createdAt,
   });
 
@@ -451,6 +457,7 @@ export async function saveAndQueueJournalEntry(input: {
   const metaPayload: JournalMetaPayload = {
     id,
     dateKey: input.dateKey,
+    sender,
     mood: input.mood ?? null,
     text: input.text.trim(),
     hasPhoto: Boolean(permanentPhotoUri),
@@ -589,14 +596,27 @@ function triggerPushAfterSend(kind: string, parsed: Record<string, unknown>): vo
   }
 
   if (kind === 'journal_meta') {
-    const text = typeof parsed.text === 'string' ? parsed.text : 'She wrote back to you';
+    const sender = parsed.sender === 'me' ? 'me' : 'her';
+    const text =
+      typeof parsed.text === 'string'
+        ? parsed.text
+        : sender === 'me'
+          ? 'He replied in Our Chat'
+          : 'She replied in Our Chat';
     const hasVoice = Boolean(parsed.hasVoice);
     void notifyPartnerPush({
-      senderRole: 'her',
+      senderRole: sender,
       kind: 'write_back',
-      title: hasVoice ? 'She sent you a voice note 🎙️' : 'New Write Back note 🌸',
+      title:
+        sender === 'me'
+          ? hasVoice
+            ? 'Voice reply from him 🎙️'
+            : 'New reply from him ♡'
+          : hasVoice
+            ? 'She sent you a voice note 🎙️'
+            : 'New reply from Mommy 🌸',
       body: hasVoice ? `🎙️ ${truncatePreview(text)}` : truncatePreview(text),
-      route: '/(me)/inbox',
+      route: sender === 'me' ? '/(her)/writeback' : '/(me)/inbox',
     });
   }
 }
@@ -740,7 +760,7 @@ export async function pullRemoteSnapshots(
   lastSnapshotPullAt = now;
   let notesUpdated = false;
 
-  const [liveNotesRes, scheduledRes, comfortVoicesRes, canvasRes] = await Promise.allSettled([
+  const [liveNotesRes, scheduledRes, comfortVoicesRes, canvasRes, journalMetaRes] = await Promise.allSettled([
     rtdbGetWithTimeout<
       Record<
         string,
@@ -775,6 +795,10 @@ export async function pullRemoteSnapshots(
       >
     >(ROOM_PATHS.comfortVoicesRoot, SNAPSHOT_TIMEOUT_MS),
     rtdbGetWithTimeout<DoodlePacket>(ROOM_PATHS.canvasLatest, SNAPSHOT_TIMEOUT_MS),
+    rtdbGetWithTimeout<Record<string, JournalMetaPayload>>(
+      ROOM_PATHS.journalMetaRoot,
+      SNAPSHOT_TIMEOUT_MS
+    ),
   ]);
 
   if (liveNotesRes.status === 'fulfilled' && liveNotesRes.value && typeof liveNotesRes.value === 'object') {
@@ -899,6 +923,27 @@ export async function pullRemoteSnapshots(
         author: canvas.author ?? 'me',
         updatedAt: canvas.updatedAt ?? Date.now(),
       });
+    }
+  }
+
+  if (journalMetaRes.status === 'fulfilled' && journalMetaRes.value && typeof journalMetaRes.value === 'object') {
+    for (const meta of Object.values(journalMetaRes.value)) {
+      if (!meta || typeof meta.id !== 'string' || typeof meta.text !== 'string') continue;
+      try {
+        await upsertRemoteJournalMeta({
+          id: meta.id,
+          dateKey: meta.dateKey || formatLocalDateKey(new Date(meta.createdAt || Date.now())),
+          sender: meta.sender === 'me' ? 'me' : 'her',
+          mood: meta.mood ?? null,
+          text: meta.text,
+          hasPhoto: Boolean(meta.hasPhoto),
+          hasVoice: Boolean(meta.hasVoice),
+          voiceDurationSec: meta.voiceDurationSec ?? 0,
+          createdAt: meta.createdAt || Date.now(),
+        });
+      } catch {
+        // Non-fatal single item error
+      }
     }
   }
 

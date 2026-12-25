@@ -4,6 +4,14 @@
     "slug": "ojt-companion",
     "scheme": "ojtcompanion",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7ab6ea91-ddc4-4901-bda7-7977d61d2c06",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

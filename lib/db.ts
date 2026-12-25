@@ -51,10 +51,14 @@ export type CanvasCacheRow = {
 export type JournalEntryRow = {
   id: string;
   date_key: string;
+  sender: 'me' | 'her';
   mood: string | null;
   text: string;
   photo_uri: string | null;
   voice_uri: string | null;
+  has_remote_photo: number;
+  has_remote_voice: number;
+  voice_duration_sec: number;
   created_at: number;
   meta_synced: number;
   photo_synced: number;
@@ -128,10 +132,14 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     CREATE TABLE IF NOT EXISTS journal_entries (
       id TEXT PRIMARY KEY,
       date_key TEXT NOT NULL,
+      sender TEXT NOT NULL DEFAULT 'her',
       mood TEXT,
       text TEXT NOT NULL,
       photo_uri TEXT,
       voice_uri TEXT,
+      has_remote_photo INTEGER NOT NULL DEFAULT 0,
+      has_remote_voice INTEGER NOT NULL DEFAULT 0,
+      voice_duration_sec INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       meta_synced INTEGER NOT NULL DEFAULT 0,
       photo_synced INTEGER NOT NULL DEFAULT 0,
@@ -169,6 +177,26 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   }
   try {
     await db.execAsync('ALTER TABLE journal_entries ADD COLUMN voice_synced INTEGER NOT NULL DEFAULT 1');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync("ALTER TABLE journal_entries ADD COLUMN sender TEXT NOT NULL DEFAULT 'her'");
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync('ALTER TABLE journal_entries ADD COLUMN has_remote_photo INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync('ALTER TABLE journal_entries ADD COLUMN has_remote_voice INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await db.execAsync('ALTER TABLE journal_entries ADD COLUMN voice_duration_sec INTEGER NOT NULL DEFAULT 0');
   } catch {
     // Column already exists
   }
@@ -325,6 +353,38 @@ export async function listPastLiveNotes(
   );
 }
 
+export async function listTimelineLiveNotes(
+  maxDateKey: string,
+  limit = 150
+): Promise<PastNoteSummaryRow[]> {
+  const db = await getDb();
+  return await db.getAllAsync<PastNoteSummaryRow>(
+    `SELECT
+       date_key,
+       slot,
+       title,
+       body,
+       audio_key,
+       CASE WHEN photo_base64 IS NOT NULL AND length(photo_base64) > 0 THEN 1 ELSE 0 END AS has_photo,
+       voice_uri,
+       updated_at
+     FROM live_notes_cache
+     WHERE date_key <= ? AND date_key >= '2026-12-01'
+     ORDER BY
+       date_key ASC,
+       CASE slot
+         WHEN 'morning' THEN 1
+         WHEN 'lunch' THEN 2
+         WHEN 'end_of_day' THEN 3
+         WHEN 'night' THEN 4
+         ELSE 5
+       END ASC
+     LIMIT ?`,
+    maxDateKey,
+    limit
+  );
+}
+
 export async function getPastLiveNoteCount(beforeDateKey: string): Promise<number> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ cnt: number }>(
@@ -440,27 +500,89 @@ export async function upsertCanvasCache(entry: {
 export async function insertJournalEntry(entry: {
   id: string;
   dateKey: string;
+  sender?: 'me' | 'her';
   mood?: string | null;
   text: string;
   photoUri?: string | null;
   voiceUri?: string | null;
+  voiceDurationSec?: number;
   createdAt?: number;
 }): Promise<void> {
   const db = await getDb();
   await db.runAsync(
     `INSERT INTO journal_entries
-      (id, date_key, mood, text, photo_uri, voice_uri, created_at, meta_synced, photo_synced, voice_synced, last_error)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
+      (id, date_key, sender, mood, text, photo_uri, voice_uri, has_remote_photo, has_remote_voice, voice_duration_sec, created_at, meta_synced, photo_synced, voice_synced, last_error)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
     entry.id,
     entry.dateKey,
+    entry.sender ?? 'her',
     entry.mood ?? null,
     entry.text,
     entry.photoUri ?? null,
     entry.voiceUri ?? null,
+    entry.photoUri ? 1 : 0,
+    entry.voiceUri ? 1 : 0,
+    Math.max(0, Math.round(entry.voiceDurationSec ?? 0)),
     entry.createdAt ?? Date.now(),
     entry.photoUri ? 0 : 1,
     entry.voiceUri ? 0 : 1
   );
+}
+
+export async function upsertRemoteJournalMeta(meta: {
+  id: string;
+  dateKey: string;
+  sender?: 'me' | 'her';
+  mood?: string | null;
+  text: string;
+  hasPhoto?: boolean;
+  hasVoice?: boolean;
+  voiceDurationSec?: number;
+  createdAt: number;
+}): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO journal_entries
+      (id, date_key, sender, mood, text, photo_uri, voice_uri, has_remote_photo, has_remote_voice, voice_duration_sec, created_at, meta_synced, photo_synced, voice_synced, last_error)
+     VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, 1, 1, 1, NULL)
+     ON CONFLICT(id) DO UPDATE SET
+       sender = excluded.sender,
+       mood = excluded.mood,
+       text = excluded.text,
+       has_remote_photo = MAX(journal_entries.has_remote_photo, excluded.has_remote_photo),
+       has_remote_voice = MAX(journal_entries.has_remote_voice, excluded.has_remote_voice),
+       voice_duration_sec = CASE WHEN excluded.voice_duration_sec > 0 THEN excluded.voice_duration_sec ELSE journal_entries.voice_duration_sec END,
+       meta_synced = 1`,
+    meta.id,
+    meta.dateKey,
+    meta.sender === 'me' ? 'me' : 'her',
+    meta.mood ?? null,
+    meta.text,
+    meta.hasPhoto ? 1 : 0,
+    meta.hasVoice ? 1 : 0,
+    Math.max(0, Math.round(meta.voiceDurationSec ?? 0)),
+    meta.createdAt
+  );
+}
+
+export async function updateJournalLocalMedia(
+  id: string,
+  updates: { photoUri?: string | null; voiceUri?: string | null }
+): Promise<void> {
+  const db = await getDb();
+  const sets: string[] = [];
+  const params: (string | null)[] = [];
+  if (updates.photoUri !== undefined) {
+    sets.push('photo_uri = ?');
+    params.push(updates.photoUri);
+  }
+  if (updates.voiceUri !== undefined) {
+    sets.push('voice_uri = ?');
+    params.push(updates.voiceUri);
+  }
+  if (sets.length === 0) return;
+  params.push(id);
+  await db.runAsync(`UPDATE journal_entries SET ${sets.join(', ')} WHERE id = ?`, ...params);
 }
 
 export async function listJournalEntries(limit = 50): Promise<JournalEntryRow[]> {

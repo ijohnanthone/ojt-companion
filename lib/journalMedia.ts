@@ -143,6 +143,28 @@ export async function readJournalPhotoBase64(photoUri: string): Promise<string> 
   return await file.base64();
 }
 
+export function getExistingJournalPhotoUri(entryId: string): string | null {
+  try {
+    const safeId = entryId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const file = new File(ensureJournalPhotosDir(), `${safeId}.jpg`);
+    return file.exists ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBase64JournalPhotoToLocal(base64: string, entryId: string): string {
+  const dir = ensureJournalPhotosDir();
+  const safeId = entryId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const file = new File(dir, `${safeId}.jpg`);
+  if (file.exists) {
+    file.delete();
+  }
+  file.create({ overwrite: true });
+  file.write(base64, { encoding: 'base64' });
+  return file.uri;
+}
+
 export function deleteJournalPhoto(photoUri: string | null | undefined): void {
   if (!photoUri) return;
   try {

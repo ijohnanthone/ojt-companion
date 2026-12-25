@@ -177,6 +177,19 @@ export default function HerTodayScreen() {
               />
             </View>
           ) : null}
+          <View style={styles.heroActionRow}>
+            <Pressable
+              onPress={() => {
+                void handleHeartNudge();
+              }}
+              style={({ pressed }) => [styles.nudgeBtn, pressed && styles.nudgeBtnPressed]}
+            >
+              <Text style={styles.nudgeBtnHeart}>♡</Text>
+              <Text style={styles.nudgeBtnText}>
+                {nudgeFeedback ? 'Heart sent ♡' : 'Send Heart Nudge'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -261,18 +274,12 @@ export default function HerTodayScreen() {
 
               if (isLocked) {
                 return (
-                  <View key={slot} style={[styles.slotCard, CARD_SHADOW]}>
-                    <View style={styles.slotTop}>
-                      <View style={styles.slotBadge}>
-                        <Text style={styles.slotBadgeText}>{SLOT_LABELS[slot]}</Text>
-                      </View>
-                      <Text style={styles.slotArrow}>Sealed</Text>
+                  <View key={slot} style={[styles.sealedCard, CARD_SHADOW]}>
+                    <View>
+                      <Text style={styles.sealedTitle}>{SLOT_LABELS[slot]}</Text>
+                      <Text style={styles.sealedSub}>Unlocks at {unlockTimeLabel}</Text>
                     </View>
-
-                    <Text style={styles.slotTitle}>Waiting for its time...</Text>
-                    <Text style={styles.slotPreview}>
-                      This note unlocks automatically at {unlockTimeLabel}.
-                    </Text>
+                    <Text style={styles.sealedBadge}>🔒 Sealed</Text>
                   </View>
                 );
               }
@@ -325,7 +332,7 @@ export default function HerTodayScreen() {
 
         <Pressable
           onPress={() => {
-            router.push('/past-notes');
+            router.push('/(her)/writeback');
           }}
           style={({ pressed }) => [
             styles.archiveCard,
@@ -334,32 +341,15 @@ export default function HerTodayScreen() {
           ]}
         >
           <View style={styles.archiveTextWrap}>
-            <Text style={styles.archiveTitle}>Past Notes · Keepsake Archive</Text>
+            <Text style={styles.archiveTitle}>Our Notes &amp; Replies</Text>
             <Text style={styles.archiveSub}>
               {pastCount > 0
-                ? `${pastCount} previous note${pastCount === 1 ? '' : 's'} saved offline`
-                : 'Browse missed days, photos & voice notes offline'}
+                ? `${pastCount} saved note${pastCount === 1 ? '' : 's'} · Look back & reply anytime`
+                : 'Read everything together & reply anytime'}
             </Text>
           </View>
           <Text style={styles.slotArrow}>Open →</Text>
         </Pressable>
-
-        <View style={[styles.nudgeCard, CARD_SHADOW]}>
-          <Text style={styles.nudgeTitle}>Miss me for a second?</Text>
-          <Text style={styles.nudgeSub}>
-            Tap once to leave a tiny heartbeat nudge whenever signal passes by.
-          </Text>
-          <Pressable
-            onPress={() => {
-              void handleHeartNudge();
-            }}
-            style={({ pressed }) => [styles.nudgeBtn, pressed && styles.nudgeBtnPressed]}
-          >
-            <Text style={styles.nudgeBtnHeart}>♡</Text>
-            <Text style={styles.nudgeBtnText}>Send Heart Nudge</Text>
-          </Pressable>
-          {nudgeFeedback ? <Text style={styles.nudgeFeedback}>{nudgeFeedback}</Text> : null}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -440,6 +430,36 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: COLORS.roseDark,
     borderRadius: 999,
+  },
+  heroActionRow: {
+    flexDirection: 'row',
+    marginTop: 4,
+  },
+  sealedCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    opacity: 0.85,
+  },
+  sealedTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
+  sealedSub: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  sealedBadge: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.roseDark,
   },
   sectionHeader: {
     flexDirection: 'row',
