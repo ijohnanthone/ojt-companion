@@ -5,7 +5,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
-  LayoutChangeEvent,
   Platform,
   Pressable,
   RefreshControl,
@@ -85,40 +84,34 @@ export default function MeLiveNoteScreen() {
   const { burst, hideBurst, triggerSendBurst } = useHeartBurstController('me');
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const outerRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const kbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleCardYRef = useRef(0);
   const titleFieldYRef = useRef(0);
   const bodyFieldYRef = useRef(0);
-  const baseHeightRef = useRef(0);
-  const currentHeightRef = useRef(0);
-  const kbHeightRef = useRef(0);
-  const kbOpenRef = useRef(false);
   const tapCountRef = useRef(0);
   const lastTapAtRef = useRef(0);
 
-  const recalcKbPadding = useCallback(() => {
+  const measureKbOverlap = useCallback((screenY: number, kbHeight: number) => {
     if (Platform.OS !== 'android') return;
-    if (!kbOpenRef.current || kbHeightRef.current <= 0) {
-      setAndroidKbPadding(0);
-      return;
+    if (kbTimerRef.current) {
+      clearTimeout(kbTimerRef.current);
     }
-    const shrink =
-      baseHeightRef.current > 0 && currentHeightRef.current > 0
-        ? Math.max(0, baseHeightRef.current - currentHeightRef.current)
-        : 0;
-    setAndroidKbPadding(Math.max(0, kbHeightRef.current - 64 - shrink));
-  }, []);
-
-  const handleContainerLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const h = e.nativeEvent.layout.height;
-      currentHeightRef.current = h;
-      if (!kbOpenRef.current && h > baseHeightRef.current) {
-        baseHeightRef.current = h;
+    kbTimerRef.current = setTimeout(() => {
+      if (!outerRef.current) {
+        setAndroidKbPadding(Math.max(0, Math.ceil(kbHeight)) + 6);
+        return;
       }
-      recalcKbPadding();
-    },
-    [recalcKbPadding]
-  );
+      outerRef.current.measureInWindow((_x, y, _w, h) => {
+        const outerBottom = y + h;
+        const overlap =
+          screenY > 0 && outerBottom > 0
+            ? Math.max(0, outerBottom - screenY)
+            : Math.max(0, kbHeight);
+        setAndroidKbPadding(overlap > 0 ? Math.ceil(overlap) + 6 : 0);
+      });
+    }, 50);
+  }, []);
 
   const scrollFieldIntoView = useCallback((fieldOffsetY: number) => {
     setTimeout(() => {
@@ -161,26 +154,30 @@ export default function MeLiveNoteScreen() {
     });
     const kbShowSub = Keyboard.addListener('keyboardDidShow', (e) => {
       if (Platform.OS === 'android') {
-        kbOpenRef.current = true;
-        kbHeightRef.current = e.endCoordinates.height;
-        recalcKbPadding();
+        measureKbOverlap(e.endCoordinates.screenY, e.endCoordinates.height);
       }
     });
     const kbHideSub = Keyboard.addListener('keyboardDidHide', () => {
       if (Platform.OS === 'android') {
-        kbOpenRef.current = false;
-        kbHeightRef.current = 0;
+        if (kbTimerRef.current) {
+          clearTimeout(kbTimerRef.current);
+          kbTimerRef.current = null;
+        }
         setAndroidKbPadding(0);
       }
     });
     return () => {
+      if (kbTimerRef.current) {
+        clearTimeout(kbTimerRef.current);
+        kbTimerRef.current = null;
+      }
       unsubSync();
       unsubNudge();
       unsubRemote();
       kbShowSub.remove();
       kbHideSub.remove();
     };
-  }, [recalcKbPadding]);
+  }, [measureKbOverlap]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -347,19 +344,19 @@ export default function MeLiveNoteScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        onLayout={handleContainerLayout}
-      >
-        <ScrollView
-          ref={scrollViewRef}
-          contentContainerStyle={[
-            styles.scrollContent,
-            Platform.OS === 'android' &&
-              androidKbPadding > 0 && { paddingBottom: androidKbPadding + 44 },
-          ]}
-          keyboardShouldPersistTaps="handled"
+      <View ref={outerRef} style={styles.flex} collapsable={false}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            ref={scrollViewRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              Platform.OS === 'android' &&
+                androidKbPadding > 0 && { paddingBottom: androidKbPadding + 36 },
+            ]}
+            keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -644,7 +641,8 @@ export default function MeLiveNoteScreen() {
             </View>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
 
       <DiagnosticsModal
         visible={diagVisible}

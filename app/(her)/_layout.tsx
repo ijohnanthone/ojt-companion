@@ -12,6 +12,7 @@ export default function HerTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         sceneStyle: { backgroundColor: COLORS.bg },
         tabBarActiveTintColor: COLORS.roseDark,
         tabBarInactiveTintColor: COLORS.textMuted,
