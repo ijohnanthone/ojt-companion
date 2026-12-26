@@ -21,7 +21,7 @@ type StoredTokenRecord = {
 
 const EXPO_PUSH_ENDPOINT = 'https://exp.host/--/api/v2/push/send';
 const TOKEN_TIMEOUT_MS = 15_000;
-const PUSH_TIMEOUT_MS = 10_000;
+const PUSH_TIMEOUT_MS = 20_000;
 
 function getEasProjectId(): string | null {
   const fromExtra = (

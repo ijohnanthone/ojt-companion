@@ -6,7 +6,9 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
   Platform,
   Pressable,
   RefreshControl,
@@ -47,6 +49,7 @@ import {
   GentleSyncStatus,
   JournalMetaPayload,
   saveAndQueueJournalEntry,
+  subscribeRemoteUpdates,
   subscribeSyncState,
   WIFI_ONLY_PHOTOS_KEY,
 } from '../lib/outboxSync';
@@ -156,9 +159,46 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
   const [scheduledPhotoBusy, setScheduledPhotoBusy] = useState<Record<string, boolean>>({});
   const [mediaLoadStates, setMediaLoadStates] = useState<Record<string, MediaLoadState>>({});
   const [wifiOnly, setWifiOnly] = useState(false);
+  const [androidKbPadding, setAndroidKbPadding] = useState(0);
 
   const listRef = useRef<FlatList<TimelineItem> | null>(null);
-  const didAutoScrollRef = useRef(false);
+  const baseHeightRef = useRef(0);
+  const currentHeightRef = useRef(0);
+  const kbHeightRef = useRef(0);
+  const kbOpenRef = useRef(false);
+
+  const TAB_BAR_HEIGHT = 64;
+
+  const recalcKbPadding = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    if (!kbOpenRef.current || kbHeightRef.current <= 0) {
+      setAndroidKbPadding(0);
+      return;
+    }
+    const shrink =
+      baseHeightRef.current > 0 && currentHeightRef.current > 0
+        ? Math.max(0, baseHeightRef.current - currentHeightRef.current)
+        : 0;
+    setAndroidKbPadding(Math.max(0, kbHeightRef.current - TAB_BAR_HEIGHT - shrink));
+  }, []);
+
+  const handleContainerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      currentHeightRef.current = h;
+      if (!kbOpenRef.current && h > baseHeightRef.current) {
+        baseHeightRef.current = h;
+      }
+      recalcKbPadding();
+    },
+    [recalcKbPadding]
+  );
+
+  const scrollToNewest = useCallback((animated = true) => {
+    setTimeout(() => {
+      listRef.current?.scrollToOffset({ offset: 0, animated });
+    }, 80);
+  }, []);
 
   const loadLocal = useCallback(async () => {
     try {
@@ -229,6 +269,12 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
       }
     );
 
+    const unsubRemote = subscribeRemoteUpdates((ev) => {
+      if (ev.journalUpdated || ev.notesUpdated) {
+        void loadLocal();
+      }
+    });
+
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         setClockTick(Date.now());
@@ -236,12 +282,31 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
       }
     });
 
+    const kbShowSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      if (Platform.OS === 'android') {
+        kbOpenRef.current = true;
+        kbHeightRef.current = e.endCoordinates.height;
+        recalcKbPadding();
+      }
+      scrollToNewest(true);
+    });
+    const kbHideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (Platform.OS === 'android') {
+        kbOpenRef.current = false;
+        kbHeightRef.current = 0;
+        setAndroidKbPadding(0);
+      }
+    });
+
     return () => {
       unsubSync();
       unsubRtdb();
+      unsubRemote();
       appStateSub.remove();
+      kbShowSub.remove();
+      kbHideSub.remove();
     };
-  }, [loadLocal]);
+  }, [loadLocal, recalcKbPadding, scrollToNewest]);
 
   const timelineItems = useMemo<TimelineItem[]>(() => {
     const realToday = formatLocalDateKey(new Date(clockTick));
@@ -278,14 +343,22 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
       });
     }
 
-    events.sort((a, b) => a.ts - b.ts);
+    // Newest-first for inverted FlatList so the chat opens directly at the latest message.
+    events.sort((a, b) => b.ts - a.ts);
 
     const grouped: TimelineItem[] = [];
-    let lastDateKey = '';
-    for (const ev of events) {
+    for (let i = 0; i < events.length; i += 1) {
+      const ev = events[i];
       const dk = ev.kind === 'scheduled_note' ? ev.note.date_key : ev.entry.date_key;
-      if (dk !== lastDateKey) {
-        lastDateKey = dk;
+      grouped.push(ev);
+      const nextEv = events[i + 1];
+      const nextDk = nextEv
+        ? nextEv.kind === 'scheduled_note'
+          ? nextEv.note.date_key
+          : nextEv.entry.date_key
+        : '';
+      // Emit divider immediately AFTER the oldest item of each day so it renders ABOVE it when inverted.
+      if (dk !== nextDk) {
         grouped.push({
           kind: 'date_divider',
           key: `div_${dk}`,
@@ -293,19 +366,9 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
           label: formatDateHeading(dk),
         });
       }
-      grouped.push(ev);
     }
     return grouped;
   }, [clockTick, entries, isDateOverrideActive, liveNotes]);
-
-  useEffect(() => {
-    if (timelineItems.length > 0 && !didAutoScrollRef.current) {
-      didAutoScrollRef.current = true;
-      setTimeout(() => {
-        listRef.current?.scrollToEnd({ animated: false });
-      }, 120);
-    }
-  }, [timelineItems.length]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -361,16 +424,14 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
       setRecordedVoice(null);
       setShowVoiceRecorder(false);
       await loadLocal();
-      setTimeout(() => {
-        listRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      scrollToNewest(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save message right now.';
       setComposerFeedback(msg);
     } finally {
       setSending(false);
     }
-  }, [draftText, loadLocal, pickedPhotoUri, recordedVoice, role, sending, todayKey]);
+  }, [draftText, loadLocal, pickedPhotoUri, recordedVoice, role, scrollToNewest, sending, todayKey]);
 
   const handleLoadScheduledPhoto = useCallback(async (dateKey: string, slot: string) => {
     const key = `${dateKey}_${slot}`;
@@ -469,7 +530,7 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
   const statusTone =
     syncStatus === 'Delivered'
       ? COLORS.sage
-      : syncStatus === 'Sending quietly...'
+      : syncStatus === 'Sending quietly...' || syncStatus === 'Weak Signal'
         ? COLORS.amber
         : COLORS.roseDark;
 
@@ -637,9 +698,13 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[
+          styles.flex,
+          Platform.OS === 'android' && androidKbPadding > 0 && { paddingBottom: androidKbPadding },
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+        onLayout={handleContainerLayout}
       >
         <View style={styles.header}>
           <View style={styles.headerLeft}>
@@ -664,9 +729,11 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
               <Text style={styles.statusText} numberOfLines={1}>
                 {syncStatus === 'Delivered'
                   ? 'Delivered'
-                  : syncStatus === 'Sending quietly...'
-                    ? 'Sending'
-                    : 'Offline'}
+                  : syncStatus === 'Weak Signal'
+                    ? 'Weak Signal'
+                    : syncStatus === 'Sending quietly...'
+                      ? 'Sending'
+                      : 'Offline'}
               </Text>
             </View>
           </View>
@@ -675,8 +742,10 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
         <FlatList
           ref={listRef}
           data={timelineItems}
+          inverted={timelineItems.length > 0}
           keyExtractor={(item) => item.key}
           renderItem={renderItem}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={
             timelineItems.length === 0 ? styles.emptyContainer : styles.listContent
           }
@@ -759,6 +828,7 @@ export function SharedChatTimeline({ role }: SharedChatTimelineProps) {
               setDraftText(txt);
               if (composerFeedback) setComposerFeedback(null);
             }}
+            onFocus={() => scrollToNewest(true)}
             placeholder={role === 'me' ? 'Reply to Mommy...' : 'Write a reply...'}
             placeholderTextColor={COLORS.textMuted}
             multiline

@@ -3,7 +3,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
   Platform,
   Pressable,
   RefreshControl,
@@ -42,6 +44,7 @@ import {
   queueComfortVoiceClip,
   queueHeartNudge,
   queueLiveNoteOverride,
+  subscribeRemoteUpdates,
   subscribeSyncState,
 } from '../../lib/outboxSync';
 
@@ -78,10 +81,53 @@ export default function MeLiveNoteScreen() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [nudgeFeedback, setNudgeFeedback] = useState<string | null>(null);
   const [diagVisible, setDiagVisible] = useState(false);
+  const [androidKbPadding, setAndroidKbPadding] = useState(0);
   const { burst, hideBurst, triggerSendBurst } = useHeartBurstController('me');
 
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const scheduleCardYRef = useRef(0);
+  const titleFieldYRef = useRef(0);
+  const bodyFieldYRef = useRef(0);
+  const baseHeightRef = useRef(0);
+  const currentHeightRef = useRef(0);
+  const kbHeightRef = useRef(0);
+  const kbOpenRef = useRef(false);
   const tapCountRef = useRef(0);
   const lastTapAtRef = useRef(0);
+
+  const recalcKbPadding = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    if (!kbOpenRef.current || kbHeightRef.current <= 0) {
+      setAndroidKbPadding(0);
+      return;
+    }
+    const shrink =
+      baseHeightRef.current > 0 && currentHeightRef.current > 0
+        ? Math.max(0, baseHeightRef.current - currentHeightRef.current)
+        : 0;
+    setAndroidKbPadding(Math.max(0, kbHeightRef.current - 64 - shrink));
+  }, []);
+
+  const handleContainerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      currentHeightRef.current = h;
+      if (!kbOpenRef.current && h > baseHeightRef.current) {
+        baseHeightRef.current = h;
+      }
+      recalcKbPadding();
+    },
+    [recalcKbPadding]
+  );
+
+  const scrollFieldIntoView = useCallback((fieldOffsetY: number) => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, scheduleCardYRef.current + fieldOffsetY - 28),
+        animated: true,
+      });
+    }, 180);
+  }, []);
 
   const loadToday = useCallback(async () => {
     try {
@@ -108,11 +154,33 @@ export default function MeLiveNoteScreen() {
         setLatestNudge(val);
       }
     });
+    const unsubRemote = subscribeRemoteUpdates((ev) => {
+      if (ev.nudge && typeof ev.nudge.sentAt === 'number') {
+        setLatestNudge(ev.nudge);
+      }
+    });
+    const kbShowSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      if (Platform.OS === 'android') {
+        kbOpenRef.current = true;
+        kbHeightRef.current = e.endCoordinates.height;
+        recalcKbPadding();
+      }
+    });
+    const kbHideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (Platform.OS === 'android') {
+        kbOpenRef.current = false;
+        kbHeightRef.current = 0;
+        setAndroidKbPadding(0);
+      }
+    });
     return () => {
       unsubSync();
       unsubNudge();
+      unsubRemote();
+      kbShowSub.remove();
+      kbHideSub.remove();
     };
-  }, []);
+  }, [recalcKbPadding]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -265,7 +333,7 @@ export default function MeLiveNoteScreen() {
   const statusTone =
     syncStatus === 'Delivered'
       ? COLORS.sage
-      : syncStatus === 'Sending quietly...'
+      : syncStatus === 'Sending quietly...' || syncStatus === 'Weak Signal'
         ? COLORS.amber
         : COLORS.roseDark;
 
@@ -282,9 +350,15 @@ export default function MeLiveNoteScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        onLayout={handleContainerLayout}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            Platform.OS === 'android' &&
+              androidKbPadding > 0 && { paddingBottom: androidKbPadding + 44 },
+          ]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
@@ -312,9 +386,11 @@ export default function MeLiveNoteScreen() {
                   <Text style={styles.statusText}>
                     {syncStatus === 'Delivered'
                       ? 'Delivered'
-                      : syncStatus === 'Sending quietly...'
-                        ? 'Sending'
-                        : 'Offline'}
+                      : syncStatus === 'Weak Signal'
+                        ? 'Weak Signal'
+                        : syncStatus === 'Sending quietly...'
+                          ? 'Sending'
+                          : 'Offline'}
                   </Text>
                 </View>
                 <MyMoodTriggerPill viewerRole="me" />
@@ -364,7 +440,12 @@ export default function MeLiveNoteScreen() {
           </View>
 
           {section === 'schedule' ? (
-            <View style={[styles.card, CARD_SHADOW]}>
+            <View
+              style={[styles.card, CARD_SHADOW]}
+              onLayout={(e) => {
+                scheduleCardYRef.current = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.field}>
                 <Text style={styles.label}>Date</Text>
                 <TextInput
@@ -414,22 +495,34 @@ export default function MeLiveNoteScreen() {
                 </View>
               </View>
 
-              <View style={styles.field}>
+              <View
+                style={styles.field}
+                onLayout={(e) => {
+                  titleFieldYRef.current = e.nativeEvent.layout.y;
+                }}
+              >
                 <Text style={styles.label}>Title</Text>
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
+                  onFocus={() => scrollFieldIntoView(titleFieldYRef.current)}
                   placeholder="A sweet headline for Mommy..."
                   placeholderTextColor={COLORS.textMuted}
                   style={styles.input}
                 />
               </View>
 
-              <View style={styles.field}>
+              <View
+                style={styles.field}
+                onLayout={(e) => {
+                  bodyFieldYRef.current = e.nativeEvent.layout.y;
+                }}
+              >
                 <Text style={styles.label}>Message</Text>
                 <TextInput
                   value={body}
                   onChangeText={setBody}
+                  onFocus={() => scrollFieldIntoView(bodyFieldYRef.current)}
                   placeholder="Write a note straight from your heart..."
                   placeholderTextColor={COLORS.textMuted}
                   multiline

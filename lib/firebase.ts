@@ -47,6 +47,45 @@ export const ROOM_PATHS = {
 
 let appInstance: FirebaseApp | null = null;
 let dbInstance: Database | null = null;
+let infoConnectedAttached = false;
+let rtdbSocketConnected = false;
+let rtdbDisconnectedSince = Date.now();
+const connectionListeners = new Set<(connected: boolean) => void>();
+
+export function getFirebaseDatabaseUrl(): string {
+  return firebaseConfig.databaseURL.replace(/\/+$/, '');
+}
+
+export function isRtdbSocketConnected(): boolean {
+  return rtdbSocketConnected;
+}
+
+export function shouldUseRestFallback(): boolean {
+  return !rtdbSocketConnected && Date.now() - rtdbDisconnectedSince > 3_000;
+}
+
+export function subscribeRtdbConnection(
+  listener: (connected: boolean) => void
+): () => void {
+  connectionListeners.add(listener);
+  listener(rtdbSocketConnected);
+  return () => {
+    connectionListeners.delete(listener);
+  };
+}
+
+function setSocketConnected(connected: boolean): void {
+  if (!connected && rtdbSocketConnected) {
+    rtdbDisconnectedSince = Date.now();
+  }
+  const changed = rtdbSocketConnected !== connected;
+  rtdbSocketConnected = connected;
+  if (changed) {
+    for (const listener of connectionListeners) {
+      listener(connected);
+    }
+  }
+}
 
 export function isFirebaseConfigured(): boolean {
   return Boolean(
@@ -64,6 +103,16 @@ export function getRealtimeDb(): Database | null {
   const existing = getApps();
   appInstance = existing.length > 0 ? existing[0] : initializeApp(firebaseConfig);
   dbInstance = getDatabase(appInstance);
+  if (!infoConnectedAttached) {
+    infoConnectedAttached = true;
+    try {
+      onValue(ref(dbInstance, '.info/connected'), (snap) => {
+        setSocketConnected(snap.val() === true);
+      });
+    } catch {
+      setSocketConnected(false);
+    }
+  }
   return dbInstance;
 }
 
@@ -92,6 +141,77 @@ export async function withTimeout<T>(
   }
 }
 
+export function buildRtdbRestUrl(path: string, query?: string): string {
+  const dbUrl = getFirebaseDatabaseUrl();
+  const cleanPath = path.replace(/^\/+|\/+$/g, '');
+  const cleanQuery = query ? `?${query.replace(/^\?/, '')}` : '';
+  return `${dbUrl}/${cleanPath}.json${cleanQuery}`;
+}
+
+export async function rtdbRestPutWithTimeout<T>(
+  path: string,
+  value: T,
+  timeoutMs: number
+): Promise<void> {
+  if (!isFirebaseConfigured()) {
+    throw new Error('Firebase RTDB is not configured');
+  }
+  const url = buildRtdbRestUrl(path);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await withTimeout(
+      fetch(url, {
+        method: 'PUT',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(value),
+        signal: controller.signal,
+      }),
+      timeoutMs,
+      `REST PUT ${path}`
+    );
+    if (!res.ok) {
+      throw new Error(`REST PUT ${path} failed (HTTP ${res.status})`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function rtdbRestGetWithTimeout<T>(
+  path: string,
+  timeoutMs: number,
+  query?: string
+): Promise<T | null> {
+  if (!isFirebaseConfigured()) return null;
+  const url = buildRtdbRestUrl(path, query);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await withTimeout(
+      fetch(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      }),
+      timeoutMs,
+      `REST GET ${path}`
+    );
+    if (!res.ok) {
+      throw new Error(`REST GET ${path} failed (HTTP ${res.status})`);
+    }
+    const data = (await res.json()) as T | null | undefined;
+    return data === undefined ? null : data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function rtdbSetWithTimeout<T>(
   path: string,
   value: T,
@@ -101,7 +221,16 @@ export async function rtdbSetWithTimeout<T>(
   if (!db) {
     throw new Error('Firebase RTDB is not configured');
   }
-  await withTimeout(set(ref(db, path), value), timeoutMs, `SET ${path}`);
+  if (shouldUseRestFallback()) {
+    await rtdbRestPutWithTimeout(path, value, timeoutMs);
+    return;
+  }
+  try {
+    const wsTimeout = rtdbSocketConnected ? timeoutMs : Math.min(timeoutMs, 4_000);
+    await withTimeout(set(ref(db, path), value), wsTimeout, `SET ${path}`);
+  } catch {
+    await rtdbRestPutWithTimeout(path, value, timeoutMs);
+  }
 }
 
 export async function rtdbGetWithTimeout<T>(
@@ -110,8 +239,16 @@ export async function rtdbGetWithTimeout<T>(
 ): Promise<T | null> {
   const db = getRealtimeDb();
   if (!db) return null;
-  const snapshot = await withTimeout(get(ref(db, path)), timeoutMs, `GET ${path}`);
-  return snapshot.exists() ? (snapshot.val() as T) : null;
+  if (shouldUseRestFallback()) {
+    return rtdbRestGetWithTimeout<T>(path, timeoutMs);
+  }
+  try {
+    const wsTimeout = rtdbSocketConnected ? timeoutMs : Math.min(timeoutMs, 4_000);
+    const snapshot = await withTimeout(get(ref(db, path)), wsTimeout, `GET ${path}`);
+    return snapshot.exists() ? (snapshot.val() as T) : null;
+  } catch {
+    return rtdbRestGetWithTimeout<T>(path, timeoutMs);
+  }
 }
 
 export function subscribeRtdb<T>(

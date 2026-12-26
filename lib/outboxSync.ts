@@ -1,4 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
+import { AppState } from 'react-native';
 import {
   enqueueOutboxItem,
   getCachedComfortVoice,
@@ -7,6 +8,7 @@ import {
   getPendingOutboxCounts,
   getSetting,
   insertJournalEntry,
+  listJournalEntries,
   markOutboxItemFailed,
   markOutboxItemSent,
   OutboxItemRow,
@@ -19,9 +21,12 @@ import {
 } from './db';
 import {
   isFirebaseConfigured,
+  isRtdbSocketConnected,
   ROOM_PATHS,
   rtdbGetWithTimeout,
+  rtdbRestGetWithTimeout,
   rtdbSetWithTimeout,
+  subscribeRtdbConnection,
 } from './firebase';
 import { processAndStoreJournalPhoto, readJournalPhotoBase64 } from './journalMedia';
 import { formatLocalDateKey, SlotType } from './messageEngine';
@@ -40,8 +45,8 @@ export const SNAPSHOT_TIMEOUT_MS = 15_000;
 export const RETRY_DELAY_MS = 8_000;
 export const WIFI_ONLY_PHOTOS_KEY = 'wifi_only_photos';
 
-export type AvatarMood = 'happy' | 'miss' | 'tired' | 'sad' | 'upset' | 'angry';
-export const VALID_AVATAR_MOODS: AvatarMood[] = ['happy', 'miss', 'tired', 'sad', 'upset', 'angry'];
+export type AvatarMood = 'happy' | 'miss' | 'tired' | 'sad' | 'upset' | 'angry' | 'funny';
+export const VALID_AVATAR_MOODS: AvatarMood[] = ['happy', 'miss', 'tired', 'sad', 'upset', 'angry', 'funny'];
 export const AVATAR_MOOD_KEY = (role: 'me' | 'her') => `avatar_mood_${role}`;
 
 export type DoodleStroke = {
@@ -168,7 +173,34 @@ export async function queueComfortVoiceClip(
 export type GentleSyncStatus =
   | 'Saved safely on your phone'
   | 'Sending quietly...'
+  | 'Weak Signal'
   | 'Delivered';
+
+export type RemoteUpdateEvent = {
+  nudge?: HeartNudgePayload | null;
+  moods?: Partial<Record<'me' | 'her', AvatarMood>>;
+  journalUpdated?: boolean;
+  notesUpdated?: boolean;
+};
+
+export const REST_POLL_INTERVAL_MS = 20_000;
+
+const remoteUpdateListeners = new Set<(event: RemoteUpdateEvent) => void>();
+
+function emitRemoteUpdate(event: RemoteUpdateEvent): void {
+  for (const listener of remoteUpdateListeners) {
+    listener(event);
+  }
+}
+
+export function subscribeRemoteUpdates(
+  listener: (event: RemoteUpdateEvent) => void
+): () => void {
+  remoteUpdateListeners.add(listener);
+  return () => {
+    remoteUpdateListeners.delete(listener);
+  };
+}
 
 export type SyncStateSnapshot = {
   status: GentleSyncStatus;
@@ -997,6 +1029,234 @@ export async function pullRemoteSnapshots(
   return { notesUpdated };
 }
 
+let restPollInFlight = false;
+
+/**
+ * Lightweight REST GET poller for 2G/EDGE when Firebase WebSocket is down.
+ * Uses shallow key listings for journalMeta & scheduled so no `.indexOn` rule
+ * is required and previously downloaded Base64 media is never re-fetched.
+ */
+export async function pullLightUpdatesViaRest(): Promise<{
+  journalUpdated: boolean;
+  notesUpdated: boolean;
+}> {
+  if (!isFirebaseConfigured() || restPollInFlight) {
+    return { journalUpdated: false, notesUpdated: false };
+  }
+  restPollInFlight = true;
+  let journalUpdated = false;
+  let notesUpdated = false;
+  let polledNudge: HeartNudgePayload | null = null;
+  const polledMoods: Partial<Record<'me' | 'her', AvatarMood>> = {};
+
+  try {
+    const netState = await NetInfo.fetch();
+    if (netState.isConnected === false) {
+      return { journalUpdated: false, notesUpdated: false };
+    }
+
+    const [nudgeRes, moodsRes, journalKeysRes, scheduledKeysRes] = await Promise.allSettled([
+      rtdbRestGetWithTimeout<HeartNudgePayload>(ROOM_PATHS.nudgeLatest, LANE1_TIMEOUT_MS),
+      rtdbRestGetWithTimeout<Record<string, { mood?: string }>>(
+        ROOM_PATHS.moodsRoot,
+        LANE1_TIMEOUT_MS
+      ),
+      rtdbRestGetWithTimeout<Record<string, boolean>>(
+        ROOM_PATHS.journalMetaRoot,
+        LANE1_TIMEOUT_MS,
+        'shallow=true'
+      ),
+      rtdbRestGetWithTimeout<Record<string, boolean>>(
+        ROOM_PATHS.scheduledRoot,
+        LANE1_TIMEOUT_MS,
+        'shallow=true'
+      ),
+    ]);
+
+    if (
+      nudgeRes.status === 'fulfilled' &&
+      nudgeRes.value &&
+      typeof nudgeRes.value.sentAt === 'number'
+    ) {
+      polledNudge = nudgeRes.value;
+    }
+
+    if (
+      moodsRes.status === 'fulfilled' &&
+      moodsRes.value &&
+      typeof moodsRes.value === 'object'
+    ) {
+      for (const roleKey of ['me', 'her'] as const) {
+        const remoteMood = moodsRes.value[roleKey]?.mood;
+        if (
+          typeof remoteMood === 'string' &&
+          (VALID_AVATAR_MOODS as string[]).includes(remoteMood)
+        ) {
+          polledMoods[roleKey] = remoteMood as AvatarMood;
+          await setSetting(AVATAR_MOOD_KEY(roleKey), remoteMood).catch(() => {});
+        }
+      }
+    }
+
+    if (
+      journalKeysRes.status === 'fulfilled' &&
+      journalKeysRes.value &&
+      typeof journalKeysRes.value === 'object'
+    ) {
+      const existingRows = await listJournalEntries(1000).catch(() => []);
+      const existingIds = new Set(existingRows.map((r) => r.id));
+      const newIds = Object.keys(journalKeysRes.value).filter((id) => !existingIds.has(id));
+      if (newIds.length > 0) {
+        const fetched = await Promise.allSettled(
+          newIds.slice(-25).map((id) =>
+            rtdbRestGetWithTimeout<JournalMetaPayload>(ROOM_PATHS.journalMeta(id), LANE1_TIMEOUT_MS)
+          )
+        );
+        for (const entryRes of fetched) {
+          if (entryRes.status !== 'fulfilled' || !entryRes.value) continue;
+          const meta = entryRes.value;
+          if (typeof meta.id !== 'string' || typeof meta.text !== 'string') continue;
+          try {
+            await upsertRemoteJournalMeta({
+              id: meta.id,
+              dateKey: meta.dateKey || formatLocalDateKey(new Date(meta.createdAt || Date.now())),
+              sender: meta.sender === 'me' ? 'me' : 'her',
+              mood: meta.mood ?? null,
+              text: meta.text,
+              hasPhoto: Boolean(meta.hasPhoto),
+              hasVoice: Boolean(meta.hasVoice),
+              voiceDurationSec: meta.voiceDurationSec ?? 0,
+              createdAt: meta.createdAt || Date.now(),
+            });
+            journalUpdated = true;
+          } catch {
+            // Non-fatal single item error
+          }
+        }
+      }
+    }
+
+    if (
+      scheduledKeysRes.status === 'fulfilled' &&
+      scheduledKeysRes.value &&
+      typeof scheduledKeysRes.value === 'object'
+    ) {
+      for (const compoundKey of Object.keys(scheduledKeysRes.value)) {
+        const sepIdx = compoundKey.indexOf('_');
+        if (sepIdx <= 0) continue;
+        const dateKey = compoundKey.slice(0, sepIdx);
+        const slot = compoundKey.slice(sepIdx + 1);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !slot) continue;
+
+        const existing = await getCachedLiveNote(dateKey, slot);
+        if (existing) continue;
+
+        try {
+          const note = await rtdbRestGetWithTimeout<{
+            dateKey?: string;
+            slot?: string;
+            title: string;
+            body: string;
+            audioKey?: string | null;
+            photoBase64?: string | null;
+            voiceBase64?: string | null;
+            updatedAt?: number;
+          }>(`${ROOM_PATHS.scheduledRoot}/${compoundKey}`, LANE2_TIMEOUT_MS);
+          if (!note || typeof note.title !== 'string' || typeof note.body !== 'string') continue;
+
+          let localVoiceUri: string | null = null;
+          if (typeof note.voiceBase64 === 'string' && note.voiceBase64.length > 0) {
+            try {
+              localVoiceUri = saveBase64VoiceToLocal(note.voiceBase64, `sched_${dateKey}_${slot}`);
+            } catch {
+              localVoiceUri = null;
+            }
+          }
+
+          await upsertLiveNoteCache({
+            dateKey,
+            slot,
+            title: note.title,
+            body: note.body,
+            audioKey: note.audioKey ?? null,
+            photoBase64: note.photoBase64 ?? null,
+            voiceUri: localVoiceUri,
+            updatedAt: typeof note.updatedAt === 'number' ? note.updatedAt : Date.now(),
+          });
+          notesUpdated = true;
+        } catch {
+          // Non-fatal; will retry on next poll
+        }
+      }
+    }
+
+    if (notesUpdated) {
+      void syncRollingNotifications().catch(() => {});
+    }
+
+    const hasMoods = Object.keys(polledMoods).length > 0;
+    if (polledNudge || hasMoods || journalUpdated || notesUpdated) {
+      emitRemoteUpdate({
+        nudge: polledNudge,
+        moods: hasMoods ? polledMoods : undefined,
+        journalUpdated,
+        notesUpdated,
+      });
+    }
+
+    // Any successful REST response confirms reachable weak-signal path
+    if (
+      nudgeRes.status === 'fulfilled' ||
+      moodsRes.status === 'fulfilled' ||
+      journalKeysRes.status === 'fulfilled' ||
+      scheduledKeysRes.status === 'fulfilled'
+    ) {
+      const remaining = await getPendingOutboxCounts();
+      if (remaining.total === 0 && !isRtdbSocketConnected()) {
+        emitSyncState({ status: 'Weak Signal' });
+      }
+    }
+
+    return { journalUpdated, notesUpdated };
+  } catch {
+    return { journalUpdated, notesUpdated };
+  } finally {
+    restPollInFlight = false;
+  }
+}
+
+/**
+ * Starts the 20-second foreground REST poll while Firebase WebSocket is down.
+ * Also promotes status pill from `Weak Signal` to `Delivered` once WebSocket
+ * reconnects and the outbox is empty.
+ */
+export function startWeakSignalRestPoller(): () => void {
+  const timer = setInterval(() => {
+    if (
+      AppState.currentState === 'active' &&
+      !isRtdbSocketConnected() &&
+      isFirebaseConfigured()
+    ) {
+      void pullLightUpdatesViaRest();
+    }
+  }, REST_POLL_INTERVAL_MS);
+
+  const unsubConn = subscribeRtdbConnection((connected) => {
+    if (connected) {
+      void getPendingOutboxCounts().then((counts) => {
+        if (counts.total === 0 && lastState.status === 'Weak Signal') {
+          emitSyncState({ status: 'Delivered' });
+        }
+      });
+    }
+  });
+
+  return () => {
+    clearInterval(timer);
+    unsubConn();
+  };
+}
+
 async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promise<OutboxFlushResult> {
   const result: OutboxFlushResult = {
     skipped: false,
@@ -1013,7 +1273,8 @@ async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promis
   }
 
   const netState = await NetInfo.fetch();
-  if (!netState.isConnected || netState.isInternetReachable === false) {
+  // On 2G/EDGE, isInternetReachable frequently reports false even when HTTP works.
+  if (netState.isConnected === false) {
     await refreshPendingCounts('Saved safely on your phone');
     return { ...result, skipped: true, reason: 'offline' };
   }
@@ -1021,7 +1282,7 @@ async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promis
   emitSyncState({ isFlushing: true, status: 'Sending quietly...', lastError: null });
 
   try {
-    // ALWAYS flush ALL Lane 1 items first (nudges, doodles, journalMeta, liveNotes)
+    // ALWAYS flush ALL Lane 1 items first (nudges, moods, doodles, journalMeta, liveNotes)
     const lane1Items = await getPendingOutboxByLane(1);
     for (const item of lane1Items) {
       const ok = await flushLane1Item(item);
@@ -1029,7 +1290,7 @@ async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promis
       else result.lane1Failed += 1;
     }
 
-    // Check Wi-Fi-only preference before starting Lane 2 photo uploads
+    // Check Wi-Fi-only preference before starting Lane 2 media uploads
     const wifiOnlyRaw = await getSetting(WIFI_ONLY_PHOTOS_KEY);
     const wifiOnlyEnabled = wifiOnlyRaw === 'true';
     const isWifi = netState.type === 'wifi';
@@ -1046,19 +1307,30 @@ async function runFlushInternal(shouldPull: boolean, forcePull: boolean): Promis
     }
 
     if (shouldPull) {
-      const snap = await pullRemoteSnapshots(forcePull);
-      if (snap.notesUpdated) {
-        void syncRollingNotifications().catch(() => {});
+      if (isRtdbSocketConnected()) {
+        const snap = await pullRemoteSnapshots(forcePull);
+        if (snap.notesUpdated) {
+          void syncRollingNotifications().catch(() => {});
+        }
+      } else {
+        await pullLightUpdatesViaRest();
       }
     }
 
     const remaining = await getPendingOutboxCounts();
+    const nextStatus: GentleSyncStatus =
+      remaining.total === 0
+        ? isRtdbSocketConnected()
+          ? 'Delivered'
+          : 'Weak Signal'
+        : 'Saved safely on your phone';
+
     emitSyncState({
       isFlushing: false,
       pendingLane1: remaining.lane1,
       pendingLane2: remaining.lane2,
       lastFlushAt: Date.now(),
-      status: remaining.total === 0 ? 'Delivered' : 'Saved safely on your phone',
+      status: nextStatus,
       lastError:
         result.lane1Failed + result.lane2Failed > 0
           ? `${result.lane1Failed + result.lane2Failed} item(s) waiting for stronger signal`

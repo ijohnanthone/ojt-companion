@@ -15,7 +15,7 @@ import {
   requestNotificationPermissions,
   syncRollingNotifications,
 } from '../lib/notificationScheduler';
-import { flushOutboxQuietly } from '../lib/outboxSync';
+import { flushOutboxQuietly, startWeakSignalRestPoller } from '../lib/outboxSync';
 import { registerPushTokenForRole } from '../lib/pushNotify';
 
 Notifications.setNotificationHandler({
@@ -82,6 +82,8 @@ export default function RootLayout() {
       }
     })();
 
+    const stopRestPoller = startWeakSignalRestPoller();
+
     const appStateSub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'active') {
         const curDate = formatLocalDateKey(new Date());
@@ -94,7 +96,7 @@ export default function RootLayout() {
     });
 
     const netInfoUnsub = NetInfo.addEventListener((state) => {
-      if (state.isConnected && state.isInternetReachable !== false) {
+      if (state.isConnected !== false) {
         flushOutboxQuietly('netinfo_reconnect');
       }
     });
@@ -105,6 +107,7 @@ export default function RootLayout() {
 
     return () => {
       mounted = false;
+      stopRestPoller();
       appStateSub.remove();
       netInfoUnsub();
       responseSub.remove();

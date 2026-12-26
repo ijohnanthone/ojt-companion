@@ -11,6 +11,7 @@ export const MOOD_LIST: { key: AvatarMood; label: string; emoji: string }[] = [
   { key: 'sad', label: 'Sad', emoji: '💧' },
   { key: 'upset', label: 'Upset', emoji: '😤' },
   { key: 'angry', label: 'Angry', emoji: '💢' },
+  { key: 'funny', label: 'Funny', emoji: '😂' },
 ];
 
 export const MOOD_META: Record<AvatarMood, { label: string; emoji: string }> = {
@@ -20,6 +21,7 @@ export const MOOD_META: Record<AvatarMood, { label: string; emoji: string }> = {
   sad: { label: 'Sad', emoji: '💧' },
   upset: { label: 'Upset', emoji: '😤' },
   angry: { label: 'Angry', emoji: '💢' },
+  funny: { label: 'Funny', emoji: '😂' },
 };
 
 const BOY_SPRITES: Record<ChibiPose, ImageSourcePropType> = {
@@ -29,6 +31,7 @@ const BOY_SPRITES: Record<ChibiPose, ImageSourcePropType> = {
   sad: require('../assets/chibi/boy_sad.png'),
   upset: require('../assets/chibi/boy_upset.png'),
   angry: require('../assets/chibi/boy_angry.png'),
+  funny: require('../assets/chibi/boy_funny.png'),
   send: require('../assets/chibi/boy_send.png'),
   catch: require('../assets/chibi/boy_catch.png'),
   giggle: require('../assets/chibi/boy_giggle.png'),
@@ -41,6 +44,7 @@ const GIRL_SPRITES: Record<ChibiPose, ImageSourcePropType> = {
   sad: require('../assets/chibi/girl_sad.png'),
   upset: require('../assets/chibi/girl_upset.png'),
   angry: require('../assets/chibi/girl_angry.png'),
+  funny: require('../assets/chibi/girl_funny.png'),
   send: require('../assets/chibi/girl_send.png'),
   catch: require('../assets/chibi/girl_catch.png'),
   giggle: require('../assets/chibi/girl_giggle.png'),

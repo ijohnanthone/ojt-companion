@@ -24,6 +24,7 @@ import {
   AvatarMood,
   HeartNudgePayload,
   queueAvatarMood,
+  subscribeRemoteUpdates,
   VALID_AVATAR_MOODS,
 } from '../lib/outboxSync';
 import { COLORS } from './theme';
@@ -70,9 +71,16 @@ export function PartnerMoodPeek({
       }
     );
 
+    const unsubRemote = subscribeRemoteUpdates((ev) => {
+      const polledMood = ev.moods?.[partnerRole];
+      if (!mounted || !polledMood || !isValidMood(polledMood)) return;
+      setPartnerMood(polledMood);
+    });
+
     return () => {
       mounted = false;
       unsub();
+      unsubRemote();
     };
   }, [partnerRole]);
 
@@ -83,13 +91,15 @@ export function PartnerMoodPeek({
     const dur =
       partnerMood === 'angry'
         ? 140
-        : partnerMood === 'upset'
-          ? 500
-          : partnerMood === 'happy'
-            ? 620
-            : partnerMood === 'sad'
-              ? 1000
-              : 1350;
+        : partnerMood === 'funny'
+          ? 340
+          : partnerMood === 'upset'
+            ? 500
+            : partnerMood === 'happy'
+              ? 620
+              : partnerMood === 'sad'
+                ? 1000
+                : 1350;
 
     const loop = Animated.loop(
       Animated.sequence([
@@ -126,6 +136,18 @@ export function PartnerMoodPeek({
           },
           {
             rotate: motion.interpolate({ inputRange: [-1, 1], outputRange: ['-3deg', '3deg'] }),
+          },
+        ],
+      };
+    }
+    if (partnerMood === 'funny') {
+      return {
+        transform: [
+          {
+            translateY: motion.interpolate({ inputRange: [-1, 0, 1], outputRange: [-4, 0, -4] }),
+          },
+          {
+            rotate: motion.interpolate({ inputRange: [-1, 1], outputRange: ['-5deg', '5deg'] }),
           },
         ],
       };
@@ -416,7 +438,7 @@ export function useHeartBurstController(viewerRole: 'me' | 'her') {
         initialized = true;
       });
 
-    const unsub = subscribeRtdb<HeartNudgePayload>(ROOM_PATHS.nudgeLatest, (val) => {
+    const handleIncomingNudge = (val: HeartNudgePayload | null | undefined) => {
       if (!mounted || !val || val.sender !== partnerRole || typeof val.sentAt !== 'number') {
         return;
       }
@@ -434,12 +456,18 @@ export function useHeartBurstController(viewerRole: 'me' | 'her') {
           triggerReceiveBurst();
         }
       });
+    };
+
+    const unsub = subscribeRtdb<HeartNudgePayload>(ROOM_PATHS.nudgeLatest, handleIncomingNudge);
+    const unsubRemote = subscribeRemoteUpdates((ev) => {
+      if (ev.nudge) handleIncomingNudge(ev.nudge);
     });
 
     return () => {
       mounted = false;
       clearTimers();
       unsub();
+      unsubRemote();
     };
   }, [clearTimers, partnerRole, seenKey, triggerReceiveBurst]);
 
